@@ -70,14 +70,16 @@ final class KnightArt {
   if(u.stun>0)index=6;
   else if(!u.archer&&u.guard>0)index=3;
   else if(u.flash>0)index=6;
-  else if(u.archer){if(u.windup>0)index=u.windup>.18f?3:4;else if(u.shootFlash>0)index=5;else if(walking)index=1+((int)(u.walk/13)&1);}
+  else if(u.archer){if(u.charging)index=u.charge>=CHARGE_TIME?4:3;else if(u.windup>0)index=u.windup>.18f?3:4;else if(u.shootFlash>0)index=5;else if(walking)index=1+((int)(u.walk/13)&1);}
+  else if(u.slamming||u.slamFlash>0)index=5;
   else if(u.dash>0)index=5;
   else if(u.charging||u.windup>0)index=4;
   else if(u.slashFlash>0)index=5;
   else if(u.repair>0)index=4;
   else if(walking)index=1+((int)(u.walk/13)&1);
   // Recoil has one pose, not repeated hit/idle flicker.
-  frame(c,u.team,u.archer,index,u.x,u.y,u.face);
+  c.save();if(u.slamming){c.rotate(u.face*28,u.x,u.y-15);}else if(u.dash>0){c.rotate(u.face*15,u.x,u.y-10);}else if(u.charging&&!u.archer){c.translate(0,2);c.rotate(-u.face*9,u.x,u.y-10);}
+  frame(c,u.team,u.archer,index,u.x,u.y,u.face);c.restore();
  }
  void corpses(Canvas c,float time){for(Fall f:fallen){float t=time-f.born;paint.setAlpha((int)(255*Math.max(0,Math.min(1,(1.8f-t)/.4f))));frame(c,f.team,f.archer,t<.22f?7:8,f.x,f.y,f.face);paint.setAlpha(255);}}
 }
