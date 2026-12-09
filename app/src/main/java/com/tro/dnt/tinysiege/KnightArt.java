@@ -30,26 +30,52 @@ final class KnightArt {
   if(world.player.hp>0)seen.put(world.player,Boolean.TRUE);
   for(int i=fallen.size()-1;i>=0;i--)if(world.time-fallen.get(i).born>1.8f)fallen.remove(i);
  }
+ void region(Canvas c,int team,boolean archer,int index,int l,int t,int r,int b,int dx,int dy){
+  int row=archer?H:0;src.set(index*W+l,row+t,index*W+r,row+b);
+  dst.set(l+dx-22,t+dy-35,r+dx-22,b+dy-35);c.drawBitmap(atlas[team==1?0:1],src,dst,paint);
+ }
+ void shield(Canvas c,int team,int dx,int dy){
+  // Isolate the shield silhouette, without copying the knight's head or limbs.
+  c.save();Path mask=new Path();
+  mask.moveTo(24+dx-22,16+dy-35);mask.lineTo(34+dx-22,16+dy-35);mask.lineTo(36+dx-22,21+dy-35);
+  mask.lineTo(36+dx-22,28+dy-35);mask.lineTo(33+dx-22,32+dy-35);mask.lineTo(29+dx-22,34+dy-35);
+  mask.lineTo(24+dx-22,29+dy-35);mask.lineTo(23+dx-22,20+dy-35);mask.close();c.clipPath(mask);
+  region(c,team,false,3,23,16,36,34,dx,dy);c.restore();
+ }
  void frame(Canvas c,int team,boolean archer,int index,float x,float y,int face){
   c.save();c.translate(x,y);c.scale(face<0?-1.16f:1.16f,1.16f);
-  int row=archer?H:0;src.set(index*W,row,index*W+W,row+H);
-  float offset=!archer&&index==5?5:0;dst.set(-22+offset,-35,22+offset,1);
-  c.drawBitmap(atlas[team==1?0:1],src,dst,paint);
-  if(!archer&&(index==1||index==2)){
-   // Keep the shield visible while walking; the reference walk frames omit it.
-   src.set(3*W+24,15,3*W+36,34);dst.set(2,-20,14,-1);c.drawBitmap(atlas[team==1?0:1],src,dst,paint);
+  if(index==1||index==2){
+   // Fixed upper body and weapon, only the legs change pose. No second full sprite.
+   int bob=index==1?0:-1;
+   if(archer){
+    region(c,team,true,index,0,27,25,36,0,0);
+    region(c,team,true,1,0,0,44,27,0,bob);
+    region(c,team,true,1,25,27,44,36,0,bob);
+   }else{
+    region(c,team,false,index,0,27,44,36,0,0);
+    region(c,team,false,1,0,0,44,27,0,bob);
+    shield(c,team,0,0);
+   }
+  }else if(index==3&&!archer){
+   // The shield moves seven pixels up and two forward, covering the visor and chest.
+   region(c,team,false,1,0,0,44,36,-1,0);
+   shield(c,team,2,-7);
+  }else{
+   int offset=!archer&&index==5?2:0;region(c,team,archer,index,0,0,W,H,offset,0);
   }
   c.restore();
  }
  void draw(Canvas c,Unit u,float time){
   boolean walking=Math.abs(u.vx)>4||u.climbing;int index=0;
-  if(u.flash>0)index=6;
-  else if(u.archer){if(u.windup>0)index=u.windup>.18f?3:4;else if(u.shootFlash>0)index=5;else if(walking)index=1+((int)(u.walk/7)&1);}
-  else if(u.guard>0)index=3;
+  if(u.stun>0)index=6;
+  else if(!u.archer&&u.guard>0)index=3;
+  else if(u.flash>0)index=6;
+  else if(u.archer){if(u.windup>0)index=u.windup>.18f?3:4;else if(u.shootFlash>0)index=5;else if(walking)index=1+((int)(u.walk/13)&1);}
   else if(u.windup>0)index=4;
-  else if(u.attack>.30f)index=5;
+  else if(u.slashFlash>0)index=5;
   else if(u.repair>0)index=4;
-  else if(walking)index=1+((int)(u.walk/7)&1);
+  else if(walking)index=1+((int)(u.walk/13)&1);
+  // Recoil has one pose, not repeated hit/idle flicker.
   frame(c,u.team,u.archer,index,u.x,u.y,u.face);
  }
  void corpses(Canvas c,float time){for(Fall f:fallen){float t=time-f.born;paint.setAlpha((int)(255*Math.max(0,Math.min(1,(1.8f-t)/.4f))));frame(c,f.team,f.archer,t<.22f?7:8,f.x,f.y,f.face);paint.setAlpha(255);}}
