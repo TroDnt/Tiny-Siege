@@ -200,7 +200,7 @@ final class BattleWorld {
  }
  boolean arrowSolid(float x,float y,int team){
   if(x<0||x>=WIDTH||y<0||y>=HEIGHT||at(col(x),row(y))!=0)return true;
-  for(Post p:posts)if(gateBlocks(p,team)&&Math.abs(x-p.x())<5&&y>=postY(p)-57&&y<=postY(p))return true;
+  for(Post p:posts){if(gateBlocks(p,team)&&Math.abs(x-p.x())<5&&y>=postY(p)-57&&y<=postY(p))return true;if(Math.abs(x-p.x())<49&&Math.abs(y-roofY(p))<1.5f)return true;}
   return false;
  }
  float[] trajectory(Unit u,Unit v){
@@ -240,6 +240,7 @@ final class BattleWorld {
  }
  void archerAI(Unit u,float dt){
   if(u.flash>0){move(u,dt);return;}
+  if(u.climbing){Post p=ladderNear(u);if(p!=null&&p.team==u.team&&climb(u,p,dt)){u.action="На стену";return;}}
   if(u.windup>0){u.vx=0;u.windup-=dt;u.action="Прицел";if(u.windup<=0){shoot(u,u.target);u.target=null;}move(u,dt);return;}
   Unit danger=nearest(u,55,35,true);
   if(danger!=null){u.action="Отход";int away=danger.x>=u.x?-1:1;
@@ -272,6 +273,8 @@ final class BattleWorld {
  void ai(Unit u,float dt){
   timers(u,dt);if(u.archer){archerAI(u,dt);return;}if(u.windup>0){u.action="Удар";u.vx=0;resolveSwing(u,dt,false);move(u,dt);return;}
   if(u.flash>0){move(u,dt);return;}
+  if(u.guardCd<=0&&u.grounded){for(Arrow a:arrows)if(a.shooter.team!=u.team&&Math.abs(a.x-u.x)<52&&Math.abs(a.y-(u.y-16))<15&&(u.x-a.x)*a.vx>0){u.face=a.x>=u.x?1:-1;u.guard=.34f;u.guardCd=1.05f;break;}}
+  if(u.guard>0){u.action="Щит";u.vx=0;move(u,dt);return;}
   // An enemy can be approached from far outside sword reach; the old AI stopped at the flag first.
   Unit target=nearest(u,125,52,true);
   if(target!=null){
@@ -341,6 +344,7 @@ final class BattleWorld {
   w.reset();w.allyClock=999;w.enemyClock=999;w.spawn(1);for(int n=0;n<6600;n++)w.step(1f/60,0,false);check(w.posts.get(0).team==1&&w.posts.get(2).team==1&&w.red<300,"AI captures all points and attacks core");
   w.reset();for(int n=0;n<7200;n++){w.step(1f/60,0,false);check(w.count(1)<=ARMY_CAP&&w.count(-1)<=ARMY_CAP,"army cap");}System.out.println("Full match: time="+w.time+" kills blue="+w.kills+" total deaths="+w.combatDeaths+" posts="+w.posts.get(0).team+","+w.posts.get(1).team+","+w.posts.get(2).team);for(Unit soldier:w.units)System.out.println("unit "+soldier.team+" x="+soldier.x+" y="+soldier.y+" hp="+soldier.hp+" action="+soldier.action);check(w.combatDeaths>0,"full match has combat deaths on either team");
   w.reset();w.allyClock=w.enemyClock=999;Unit bow=new Unit(1,false);bow.archer=true;bow.hp=bow.maxHp();Unit dummy=new Unit(-1,false);w.placeUnit(bow,240);w.placeUnit(dummy,310);w.units.add(bow);w.units.add(dummy);check(bow.maxHp()==42,"archer health");check(w.trajectory(bow,dummy)!=null,"clear arrow trajectory");w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp<60&&w.arrowHits==1,"arrow flight and damage");
+  w.reset();w.placeUnit(bow,240);w.placeUnit(dummy,310);dummy.hp=60;dummy.face=-1;dummy.guard=2;w.units.add(dummy);w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp==58,"front shield blocks arrow");
   w.reset();Post gate=w.posts.get(0);w.placeUnit(bow,gate.x()-30);w.placeUnit(dummy,gate.x()+30);check(w.trajectory(bow,dummy)==null,"closed gate stops arrow");
   w.reset();w.allyClock=w.enemyClock=999;check(w.spawn(1),"first sword");w.units.get(0).x+=50;check(w.spawn(1)&&w.units.get(1).archer,"mixed army");
   System.out.println("PASS: archer class, mixed army, projectile flight, gate occlusion; terrain, combat, upgrades and army cap");
