@@ -26,7 +26,7 @@ final class BattleWorld {
  int blue,red,wave,kills,outcome; String notice="";
  final int[] sounds=new int[7];
  static final class Unit {
-  float x,y,vx,vy,attack,flash,walk,stuck,guard,guardCd,windup,repair; int team,hp=60,face,level=1,xp,coins; float recover,choice,retreat; boolean grounded,engineer,climbing; Unit target; Post guardPost; String action=""; int maxHp(){return 60+8*(level-1);} int power(){return 12+3*(level-1);}
+  float x,y,vx,vy,attack,flash,walk,stuck,guard,guardCd,windup,repair; int team,hp=60,face,level=1,xp,coins; float choice,retreat; boolean grounded,engineer,climbing; Unit target; Post guardPost; String action=""; int maxHp(){return 60+8*(level-1);} int power(){return 12+3*(level-1);}
   Unit(int t,boolean e){team=t;face=t;engineer=e;}
  }
  static final class Debris{float x,y,vy,vx,angle,spin,life=4;int type;Debris(float a,float b,int t){x=a;y=b;type=t;}}
@@ -61,7 +61,7 @@ final class BattleWorld {
  int row(float y){return (int)Math.floor(y/T);}
  float floor(float x){return ground[Math.max(0,Math.min(N-1,col(x)))]*T;}
  void put(int i,int j,int t,int o){if(!valid(i,j))return;tile[i][j]=t;owner[i][j]=o;hp[i][j]=t==WOOD?48:100;}
- void placeUnit(Unit u,float x){u.x=x;u.y=floor(x)-.02f;u.vx=u.vy=u.attack=u.flash=u.walk=u.stuck=0;u.grounded=true;u.face=u.team;u.guard=u.guardCd=u.windup=u.repair=0;u.target=null;u.guardPost=null;u.climbing=false;u.recover=u.choice=u.retreat=0;u.action="";}
+ void placeUnit(Unit u,float x){u.x=x;u.y=floor(x)-.02f;u.vx=u.vy=u.attack=u.flash=u.walk=u.stuck=0;u.grounded=true;u.face=u.team;u.guard=u.guardCd=u.windup=u.repair=0;u.target=null;u.guardPost=null;u.climbing=false;u.choice=u.retreat=0;u.action="";}
  float coreX(int team){return (team==1?6.5f:75.5f)*T;}
  float coreY(int team){return floor(coreX(team));}
  boolean overlap(float x,float y,float half,float height,int i,int j){return x+half>i*T+.01f&&x-half<(i+1)*T-.01f&&y>j*T+.01f&&y-height<(j+1)*T-.01f;}
@@ -109,7 +109,7 @@ final class BattleWorld {
  float funds(int t){return t==1?gold:redGold;}
  void pay(int t,int amount){if(t==1)gold-=amount;else redGold-=amount;}
  void award(Unit u,int xp,int coins){if(u==null)return;u.xp+=xp;u.coins+=coins;if(u.team==1)gold=Math.min(999,gold+coins*.65f);else redGold=Math.min(999,redGold+coins*.65f);}
- boolean improveUnit(Unit u,boolean announce){int cost=levelCost(u);if(u.level>=3||u.xp<xpNeeded(u)||u.coins<cost){if(announce)message(u.level>=3?"Максимальный уровень":"Нужно "+xpNeeded(u)+" опыта и "+cost+" личного золота");return false;}
+ boolean improveUnit(Unit u,boolean announce){int cost=levelCost(u);if(u.hp<=0||u.level>=3||u.xp<xpNeeded(u)||u.coins<cost){if(announce)message(u.level>=3?"Максимальный уровень":"Нужно "+xpNeeded(u)+" опыта и "+cost+" личного золота");return false;}
   u.coins-=cost;u.xp-=xpNeeded(u);u.level++;u.hp=Math.min(u.maxHp(),u.hp+8);emit(4);if(announce)message("Уровень бойца "+u.level);return true;
  }
  boolean improvePost(Unit u,Post p,boolean announce){if(p.team!=u.team||p.level>=3||funds(u.team)<p.cost()||Math.abs(u.x-p.x())>100||enemyNear(u,85))return false;
@@ -128,7 +128,7 @@ final class BattleWorld {
  }
  boolean canJumpOver(Unit u,int dir){float xx=u.x+dir*(BODY_W+T+2);float yy=u.y-2*T-3;return !blocked(u.x,u.y-T,u.team)&&!blocked(u.x,yy,u.team)&&!blocked(xx,yy,u.team);}
  boolean clearStrike(Unit a,Unit b){
-  for(Post p:posts)if(gateBlocks(p,a.team)&&(a.x-p.x())*(b.x-p.x())<0&&Math.min(a.y,b.y)>postY(p)-57)return false;
+  for(Post p:posts)if(p.gate>0&&(p.team!=a.team||p.team!=b.team)&&(a.x-p.x())*(b.x-p.x())<0&&Math.min(a.y,b.y)>postY(p)-57)return false;
   for(int k=1;k<5;k++){float t=k/5f;if(at(col(a.x+(b.x-a.x)*t),row(a.y-14+(b.y-a.y)*t))!=0)return false;}return true;
  }
  void hitGate(Post p,int damage){if(p.gate<=0)return;p.gate=Math.max(0,p.gate-damage);p.repairClock=2;emit(2);dust(p.x(),postY(p)-22,0xffd3ae77,5);if(p.gate==0){emit(3);shake=4;dust(p.x(),postY(p)-24,0xffa8784c,18);}}
@@ -242,7 +242,7 @@ final class BattleWorld {
   if(enemyClock<=0){if(spawn(-1))wave++;enemyClock=6.5f;}
   baseDecision-=dt;if(baseDecision<=0){baseDecision=8;for(Unit u:units)if(u.hp>0&&Math.abs(u.x-coreX(u.team))<180){if(improveBase(u,false))break;}}
   for(Unit u:units)if(u.hp>0)ai(u,dt);capture(dt);
-  for(int i=units.size()-1;i>=0;i--){Unit u=units.get(i);if(u.hp<=0){if(u.team==-1&&u.hp<0){gold+=3;}dust(u.x,u.y-12,u.team==1?0xff8bc5ff:0xffd76d59,12);units.remove(i);}}
+  for(int i=units.size()-1;i>=0;i--){Unit u=units.get(i);if(u.hp<=0){dust(u.x,u.y-12,u.team==1?0xff8bc5ff:0xffd76d59,12);units.remove(i);}}
   for(int i=debris.size()-1;i>=0;i--){Debris d=debris.get(i);d.life-=dt;d.vy+=GRAVITY*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.angle+=d.spin*dt;boolean hit=at(col(d.x),row(d.y+10))!=0||d.y+10>=HEIGHT;
    if(hit||d.life<=0){if(hit){dust(d.x,d.y,0xffad9e84,8);shake=Math.max(shake,2);for(Unit u:units)if(Math.abs(u.x-d.x)<21&&Math.abs(u.y-d.y)<32){u.hp=Math.max(0,u.hp-10);u.flash=.2f;}}debris.remove(i);}}
   for(int i=sparks.size()-1;i>=0;i--){Spark p=sparks.get(i);p.life-=dt;p.vy+=420*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.life<=0)sparks.remove(i);}
