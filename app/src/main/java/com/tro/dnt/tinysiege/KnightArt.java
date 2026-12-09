@@ -49,11 +49,11 @@ final class KnightArt {
    int bob=index==1?0:-1;
    if(archer){
     region(c,team,true,index,0,27,25,36,0,0);
-    region(c,team,true,1,0,0,44,27,0,bob);
+    region(c,team,true,1,0,0,44,28,0,bob);
     region(c,team,true,1,25,27,44,36,0,bob);
    }else{
     region(c,team,false,index,0,27,44,36,0,0);
-    region(c,team,false,1,0,0,44,27,0,bob);
+    region(c,team,false,1,0,0,44,28,0,bob);
     shield(c,team,0,0);
    }
   }else if(index==3&&!archer){
