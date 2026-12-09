@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
    for(int i=0;i<7;i++){int col=portrait?(i<3?i:i-3):i;float yy=y+(portrait&&i>=3?46:0);buttons[i].set(pad+col*(bw+gap),yy,pad+col*(bw+gap)+bw,yy+40);}
    if(portrait)buttons[2].right=W-pad;
    buttons[7].set(W-50,5,W-5,28);buttons[8].set(W-102,5,W-54,28);
-   zoom=portrait?.78f:.84f;
+   zoom=portrait?.94f:.84f;
   }
   boolean down(int k){return held.indexOfValue(k)>=0;}
   float clamp(float n,float a,float b){return Math.max(a,Math.min(b,n));}
@@ -106,13 +106,14 @@ public class MainActivity extends Activity {
     float h=friendlyNear?16:57;rect(x-5,y-57,10,h,0xff785332);rect(x-4,y-57,2,h,0xffb28b58);rect(x+2,y-57,2,h,0xffb28b58);for(int k=0;k<h;k+=13)rect(x-7,y-57+k,14,3,0xff3e4546);
     if(o.gate<GATE_MAX){rect(x-3,y-43,3,10,0xff3d3330);}
    }else{rect(x-7,y-6,7,6,0xff88613e);rect(x+4,y-3,7,3,0xff88613e);}
+   for(int side:new int[]{-1,1}){float lx=x+side*39;rect(lx-5,y-89,2,89,0xff6c4b31);rect(lx+3,y-89,2,89,0xffa0784b);for(int j=0;j<9;j++)rect(lx-5,y-87+j*10,10,2,0xffc09661);}
    rect(x-12,y-77,24,16,co);rect(x-2,y-75,4,10,0xffe9d5a5);rect(x-6,y-72,12,3,0xffe9d5a5);
    flag(x+23,y-146,o.team);
    if(o.gate<GATE_MAX){rect(x-25,y-114,50,4,0xff27363b);rect(x-25,y-114,50*o.gate/GATE_MAX,4,0xffd2a66a);}
    if(o.capturing!=0){rect(x-30,y-123,60,5,0xff293438);rect(x-30,y-123,60*o.progress,5,teamColor(o.capturing));}
    centered(o.name,x,y-153,12,0xffe5e1d0);
   }
-  void unit(Unit u){float x=u.x,y=u.y;boolean moving=Math.abs(u.vx)>4,attack=u.attack>.31f;
+  void unit(Unit u){float x=u.x,y=u.y;boolean moving=Math.abs(u.vx)>4||u.climbing,attack=u.attack>.31f;
    int dir=u.face,coat=u.engineer?0xffc39a52:teamColor(u.team),trim=u.engineer?0xffe7c47a:u.team==1?0xffa1cdeb:0xffec9c7b;
    c.save();c.translate(x,y);if(dir<0)c.scale(-1,1);
    if(u.grounded)rect(-11,-2,22,3,0xff413d33);
@@ -140,6 +141,7 @@ public class MainActivity extends Activity {
    c.restore();if(!u.engineer&&u.hp<65){rect(x-10,y-42,20,3,0xff33434b);rect(x-10,y-42,20*Math.max(0,u.hp)/65f,3,u.team==1?0xff8ed1b0:0xffe89a75);}
   }
   void scene(){sky();c.save();c.clipRect(0,top,W,bottom);c.translate(shakeX,top);c.scale(zoom,zoom);c.translate(-camX,-camY);
+   rect(0,HEIGHT,WIDTH,500,0xff4f4035);
    int from=Math.max(0,(int)(camX/T)-2),to=Math.min(N,(int)((camX+W/zoom)/T)+3);
    for(int i=from;i<to;i++)if(i%7==2&&i>10&&i<71)tree(i*T+9,world.floor(i*T+9),i%2);
    for(int i=from;i<to;i++)for(int j=Math.max(0,(int)(camY/T)-1);j<Math.min(R,(int)((camY+(bottom-top)/zoom)/T)+2);j++)if(world.tile[i][j]!=0)tile(i,j,world.tile[i][j]);
