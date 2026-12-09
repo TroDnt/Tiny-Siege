@@ -14,7 +14,7 @@ final class BattleWorld {
  static final float SLAM_RADIUS=56; float tacticsClock;
  static final int UNIT_UPGRADE=32,POST_UPGRADE=65,BASE_UPGRADE=100;
  int blueLevel=1,redLevel=1;float playerRespawn,baseDecision;
- boolean playerAttack,playerGuard;
+ boolean playerAttack,playerGuard; boolean aimLocked,highArc; float aimX,aimY;
  int maxCore(int team){return 300+75*((team==1?blueLevel:redLevel)-1);}
  int levelCost(Unit u){return UNIT_UPGRADE+16*(u.level-1);}
  int xpNeeded(Unit u){return 22+18*(u.level-1);}
@@ -24,6 +24,8 @@ final class BattleWorld {
  static final float BODY_W=8,BODY_H=29,GRAVITY=820,JUMP=348;
  final int[][] tile=new int[N][R],owner=new int[N][R],hp=new int[N][R];
  final int[] ground=new int[N],originalGround=new int[N];
+ final ArrayList<Rubble> rubble=new ArrayList<>(); final Random fxRng=new Random(773); int climbs,excavations;
+ static final class Rubble{float x,y,vx,vy,angle,spin;int type,size;boolean settled;Rubble(float x,float y,int t,int size,float vx,float vy,float spin){this.x=x;this.y=y;type=t;this.size=size;this.vx=vx;this.vy=vy;this.spin=spin;}}
  final ArrayList<Unit> units=new ArrayList<>();
  final ArrayList<Arrow> arrows=new ArrayList<>();
  static final float ARROW_G=240,ARROW_SPEED=330;
@@ -52,7 +54,7 @@ final class BattleWorld {
    if(i>=62&&i<70)h=17+Math.min(2,Math.min(i-61,70-i));
    ground[i]=originalGround[i]=h;for(int j=h;j<R;j++)tile[i][j]=EARTH;
   }
-  brokenWood=brokenEarth=0;terrainRng.setSeed(9021);units.clear();arrows.clear();arrowsFired=arrowHits=parries=counterHits=chargedHits=volleys=airHits=slams=0;tacticsClock=0;player.archer=false;debris.clear();sparks.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(41,"Перевал"));posts.add(new Post(59,"Восточный форт"));
+  brokenWood=brokenEarth=climbs=excavations=0;rubble.clear();fxRng.setSeed(773);aimLocked=highArc=false;terrainRng.setSeed(9021);units.clear();arrows.clear();arrowsFired=arrowHits=parries=counterHits=chargedHits=volleys=airHits=slams=0;tacticsClock=0;player.archer=false;debris.clear();sparks.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(41,"Перевал"));posts.add(new Post(59,"Восточный форт"));
   fort(3,1);fort(72,-1);placeUnit(player,11*T+12);player.level=1;player.xp=0;player.coins=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;
   gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Возьми аванпосты и штурмуй крепость!");
  }
@@ -105,28 +107,39 @@ final class BattleWorld {
  void message(String s){notice=s;noticeTime=3;}
  void emit(int k){sounds[k]=1;}
  void dust(float x,float y,int color,int count){for(int i=0;i<count&&sparks.size()<240;i++)sparks.add(new Spark(x,y,(rng.nextFloat()-.5f)*145,-30-rng.nextFloat()*100,color,.25f+rng.nextFloat()*.35f));}
+ boolean protectedGround(int i){if(i<12||i>=70)return true;for(Post p:posts)if(Math.abs(i*T+12-p.x())<=120)return true;return false;}
  boolean diggable(int i,int j){
-  if(!valid(i,j)||at(i,j)!=EARTH||j!=ground[i]||j>=originalGround[i]+2||i<12||i>=70)return false;
-  for(Post p:posts)if(Math.abs(i*T+12-p.x())<65)return false;
-  return true;
+  if(!valid(i,j)||at(i,j)!=EARTH||j>=R-1||protectedGround(i))return false;
+  return at(i-1,j)==0||at(i+1,j)==0||at(i,j-1)==0||at(i,j+1)==0;
+ }
+ void fragments(float x,float y,int type,int n){
+  for(int k=0;k<n;k++){if(rubble.size()>=220){int old=-1;for(int q=0;q<rubble.size();q++)if(rubble.get(q).settled){old=q;break;}rubble.remove(old<0?0:old);}
+   rubble.add(new Rubble(x+(fxRng.nextFloat()-.5f)*15,y+(fxRng.nextFloat()-.5f)*8,type,2+fxRng.nextInt(5),(fxRng.nextFloat()-.5f)*130,-28-fxRng.nextFloat()*115,(fxRng.nextFloat()-.5f)*480));}
+ }
+ void updateRubble(float dt){
+  for(Rubble d:rubble){if(d.settled){if(at(col(d.x),row(d.y+d.size*.5f+2))==0){d.settled=false;d.vy=0;}else continue;}
+   d.vy+=GRAVITY*dt;float nx=d.x+d.vx*dt;if(at(col(nx),row(d.y))==0)d.x=nx;else d.vx*=-.25f;
+   float ny=d.y+d.vy*dt;int steps=Math.max(1,(int)Math.ceil(Math.abs(ny-d.y)/2));float dy=(ny-d.y)/steps;
+   for(int k=0;k<steps;k++){if(at(col(d.x),row(d.y+dy+d.size*.5f))!=0||d.y+dy>=HEIGHT-2){if(dy>0){d.vy=0;d.vx=0;d.settled=true;break;}d.vy=0;break;}d.y+=dy;}if(!d.settled)d.angle+=d.spin*dt;
+  }
  }
  void damage(int i,int j,int amount){
   if(!valid(i,j)||amount<=0)return;int t=at(i,j);
   if(t==STONE||t==0)return;
-  if(t==EARTH){if(!diggable(i,j))return;clear(i,j);while(ground[i]<R-1&&at(i,ground[i])==0)ground[i]++;brokenEarth++;dust(i*T+12,j*T+7,0xff99734c,10);emit(3);return;}
+  if(t==EARTH){if(!diggable(i,j))return;clear(i,j);while(ground[i]<R-1&&at(i,ground[i])==0)ground[i]++;brokenEarth++;fragments(i*T+12,j*T+9,EARTH,9);dust(i*T+12,j*T+7,0xff99734c,14);emit(3);collapse();return;}
   hp[i][j]-=amount;emit(2);dust(i*T+12,j*T+12,0xffdbc6a0,3);
-  if(hp[i][j]<=0){clear(i,j);brokenWood++;dust(i*T+12,j*T+12,0xffba8851,9);emit(3);shake=Math.max(shake,3);collapse();}
+  if(hp[i][j]<=0){clear(i,j);brokenWood++;fragments(i*T+12,j*T+12,WOOD,8);dust(i*T+12,j*T+12,0xffba8851,9);emit(3);shake=Math.max(shake,3);collapse();}
  }
  void incidentalDamage(Unit u,int chance){
   if(terrainRng.nextInt(100)>=chance)return;
   ArrayList<int[]> choices=new ArrayList<>();
   for(int i=col(u.x)-1;i<=col(u.x)+1;i++)for(int j=row(u.y)-2;j<=row(u.y)+1;j++)if(valid(i,j)&&(at(i,j)==WOOD||diggable(i,j))&&Math.abs(i*T+12-u.x)<38)choices.add(new int[]{i,j});
-  if(!choices.isEmpty()){int[] cell=choices.get(terrainRng.nextInt(choices.size()));damage(cell[0],cell[1],16);}
+  if(!choices.isEmpty()){int[] cell=choices.get(terrainRng.nextInt(choices.size()));if(u!=player&&at(cell[0],cell[1])==EARTH&&cell[0]==col(u.x)&&cell[1]>=row(u.y))return;damage(cell[0],cell[1],16);}
  }
  boolean woodenPanel(Post p,int floor){return p.level<3&&(p.level==1||floor==1);}
  float panelY(Post p,int floor){return postY(p)-68-54*floor;}
  int panelAt(Post p,float x,float y){for(int k=0;k<p.level;k++)if(woodenPanel(p,k)){float top=panelY(p,k);if(y<top-24||y>top)continue;for(int side=0;side<2;side++){int id=k*2+side;if(p.panels[id]>0&&Math.abs(x-(p.x()+(side==0?-43:43)))<4)return id;}}return -1;}
- void damagePanel(Post p,int id,int amount){if(id<0||id>=p.panels.length||p.panels[id]<=0)return;p.panels[id]=Math.max(0,p.panels[id]-amount);dust(p.x()+(id%2==0?-43:43),panelY(p,id/2)-12,0xffb68b52,5);if(p.panels[id]==0){brokenWood++;emit(3);}else emit(2);}
+ void damagePanel(Post p,int id,int amount){if(id<0||id>=p.panels.length||p.panels[id]<=0)return;p.panels[id]=Math.max(0,p.panels[id]-amount);dust(p.x()+(id%2==0?-43:43),panelY(p,id/2)-12,0xffb68b52,5);if(p.panels[id]==0){brokenWood++;fragments(p.x()+(id%2==0?-43:43),panelY(p,id/2)-12,WOOD,8);emit(3);}else emit(2);}
  void strikePanel(Unit u){for(Post p:posts)for(int k=0;k<p.level;k++)if(woodenPanel(p,k))for(int side=0;side<2;side++){float x=p.x()+(side==0?-43:43);int id=k*2+side;if(p.panels[id]>0&&Math.abs(x-u.x)<33&&Math.abs(panelY(p,k)-u.y)<28&&(x-u.x)*u.face>=-5){damagePanel(p,id,16);return;}}}
 
  void clear(int i,int j){tile[i][j]=owner[i][j]=hp[i][j]=0;}
@@ -158,10 +171,10 @@ final class BattleWorld {
  }
  void improveNearby(){if(player.hp<=0)return;for(Post p:posts)if(Math.abs(player.x-p.x())<100){if(!improvePost(player,p,true))message("Нужен свой форт, золото и тишина");return;}if(!improveBase(player,true))message("Подойди к своему форту или крепости");}
  boolean canChangeClass(){return player.hp>0&&Math.abs(player.x-coreX(1))<=145&&Math.abs(player.y-coreY(1))<40&&!enemyNear(player,90)&&player.stun<=0&&!player.slamming&&player.dash<=0;}
- boolean changeClass(){if(!canChangeClass())return false;float ratio=player.hp/(float)player.maxHp();player.archer=!player.archer;player.hp=Math.max(1,Math.round(ratio*player.maxHp()));player.guard=player.windup=player.attack=player.charge=0;player.charging=player.chargedShot=false;player.target=null;message(player.archer?"Класс: лучник":"Класс: рыцарь");return true;}
+ boolean changeClass(){if(!canChangeClass())return false;float ratio=player.hp/(float)player.maxHp();player.archer=!player.archer;aimLocked=false;highArc=false;player.hp=Math.max(1,Math.round(ratio*player.maxHp()));player.guard=player.windup=player.attack=player.charge=0;player.charging=player.chargedShot=false;player.target=null;message(player.archer?"Класс: лучник":"Класс: рыцарь");return true;}
  boolean startSlam(Unit u){if(u.archer||u.grounded||u.climbing||u.slamming||u.hp<=0||u.stun>0||u.attack>0||u.guard>0)return false;u.slamming=true;u.windup=0;u.charging=false;u.charge=0;u.vy=Math.max(280,u.vy);u.attack=1.15f;return true;}
  void slamTarget(Unit u,Unit v){if(v==u||v.team==u.team||v.hp<=0||Math.abs(v.x-u.x)>SLAM_RADIUS||Math.abs(v.y-u.y)>28||!clearStrike(u,v))return;int dir=v.x>=u.x?1:-1;hurt(u,v,u.power()+3,u.x,dir,false);airHits++;if(v.hp>0&&v.guard<=0){v.vx=dir*95;v.stun=Math.max(v.stun,.24f);}}
- boolean slamStep(Unit u,float dt){if(!u.slamming)return false;u.action="Удар с падения";u.vx*=.94f;u.vy=Math.max(280,u.vy);move(u,dt);if(u.grounded){u.slamming=false;u.slamFlash=.32f;u.attack=Math.max(u.attack,.65f);slams++;incidentalDamage(u,55);for(Unit v:units)slamTarget(u,v);if(u.team==-1)slamTarget(u,player);dust(u.x,u.y-3,0xfff3cd86,18);shake=4;emit(2);}return true;}
+ boolean slamStep(Unit u,float dt){if(!u.slamming)return false;u.action="Удар с падения";u.vx*=.94f;u.vy=Math.max(280,u.vy);move(u,dt);if(u.grounded){u.slamming=false;u.slamFlash=.32f;u.attack=Math.max(u.attack,.65f);slams++;if(u==player&&diggable(col(u.x),row(u.y+2)))damage(col(u.x),row(u.y+2),16);else incidentalDamage(u,55);for(Unit v:units)slamTarget(u,v);if(u.team==-1)slamTarget(u,player);dust(u.x,u.y-3,0xfff3cd86,18);shake=4;emit(2);}return true;}
  boolean startSword(Unit u,Unit v){if(u.hp<=0||u.archer||u.stun>0||u.attack>0||u.guard>0||u.windup>0||u.dash>0||u.charging)return false;u.attack=SWORD_CD;u.windup=SWORD_WINDUP;u.target=v;u.action="Замах";return true;}
  void attackPlayer(){if(player.archer){firePlayerBow(false);return;}if(!player.grounded&&startSlam(player))return;startSword(player,null);}
  void beginPlayerCharge(){Unit u=player;if(u.hp>0&&u.stun<=0&&u.attack<=0&&u.guard<=0&&u.dash<=0&&u.windup<=0){u.charging=true;u.charge=0;}}
@@ -226,10 +239,11 @@ final class BattleWorld {
  boolean beginDash(Unit u){if(u.hp<=0||u.archer||u.stun>0||u.skillCd>0||u.attack>0||u.guard>0||u.windup>0)return false;u.charging=false;u.charge=0;u.dash=DASH_TIME;u.dashDir=u.face;u.dashVictims.clear();u.skillCd=SKILL_CD;u.skillFlash=.35f;u.attack=1.2f;u.action="Рывок";return true;}
  void dashContact(Unit u,Unit v){if(v==u||v.team==u.team||v.hp<=0||u.stun>0||u.dashVictims.contains(v)||Math.abs(v.x-u.x)>29||Math.abs(v.y-u.y)>35||(v.x-u.x)*u.dashDir<-5||!clearStrike(u,v))return;u.dashVictims.add(v);hurt(u,v,u.power()*2,u.x,u.dashDir,true);chargedHits++;}
  boolean dashStep(Unit u,float dt){if(u.dash<=0)return false;u.dash=Math.max(0,u.dash-dt);u.face=u.dashDir;u.vx=u.dashDir*DASH_SPEED;u.action="Рывок";move(u,dt);for(Unit v:units)dashContact(u,v);if(u.team==-1)dashContact(u,player);if(u.stun>0)return true;if(Math.abs(u.vx)<1){swingAtWorld(u);u.dash=0;}if(u.dash<=0){u.vx=0;u.slashFlash=.18f;}return true;}
+ boolean digAhead(Unit u){int i=col(u.x+u.face*(BODY_W+6));int[] rows={row(u.y-13),row(u.y-BODY_H+2),row(u.y+3)};for(int j:rows)if(diggable(i,j)){damage(i,j,16);excavations++;return true;}return false;}
  void swingAtWorld(Unit u){
   for(Post p:posts)if(gateBlocks(p,u.team)&&Math.abs(p.x()-u.x)<34&&Math.abs(u.y-postY(p))<60&&(p.x()-u.x)*u.face>=-3){hitGate(p,18+3*(u.level-1));award(u,2,2);return;}
   if(Math.abs(coreX(-u.team)-u.x)<32&&Math.abs(coreY(-u.team)-u.y)<34){if(u.team==1)red-=u.power();else blue-=u.power();award(u,3,3);emit(2);shake=2;return;}
-  int[] o=obstruction(u,u.face);if(o!=null&&(at(o[0],o[1])==WOOD||diggable(o[0],o[1]))){damage(o[0],o[1],16);return;}strikePanel(u);incidentalDamage(u,35);
+  int[] o=obstruction(u,u.face);if(o!=null&&(at(o[0],o[1])==WOOD||diggable(o[0],o[1]))){damage(o[0],o[1],16);return;}strikePanel(u);if(u==player&&digAhead(u))return;incidentalDamage(u,35);
  }
  void timers(Unit u,float dt){
   u.slamFlash=Math.max(0,u.slamFlash-dt);u.skillFlash=Math.max(0,u.skillFlash-dt);u.skillCd=Math.max(0,u.skillCd-dt);u.shootFlash=Math.max(0,u.shootFlash-dt);u.parryFlash=Math.max(0,u.parryFlash-dt);u.riposte=Math.max(0,u.riposte-dt);u.slashFlash=Math.max(0,u.slashFlash-dt);u.attack=Math.max(0,u.attack-dt);u.flash=Math.max(0,u.flash-dt);u.guard=Math.max(0,u.guard-dt);u.guardCd=Math.max(0,u.guardCd-dt);u.repair=Math.max(0,u.repair-dt);u.choice=Math.max(0,u.choice-dt);u.retreat=Math.max(0,u.retreat-dt);
@@ -241,14 +255,26 @@ final class BattleWorld {
   if(manual){v=nearest(u,34,29,true);if(v!=null&&(v.x-u.x)*u.face< -2)v=null;}
   if(strikeReach(u,v)){hit(u,v);incidentalDamage(u,18);}else if(manual||v==null)swingAtWorld(u);
  }
+ boolean scramble(Unit u,int dir,float dt){
+  if(dir==0)return false;
+  for(Post p:posts)if(gateBlocks(p,u.team)&&Math.abs(p.x()-u.x)<BODY_W+10)return false;
+  float edge=u.x+dir*(BODY_W+3);
+  int i=col(edge);boolean wall=false;
+  for(int j=row(u.y-2);j>=row(u.y-BODY_H+3);j--)if(at(i,j)==EARTH)wall=true;
+  if(!wall||!blocked(u.x+dir*3,u.y,u.team))return false;
+  float ny=u.y-110*dt;
+  if(blocked(u.x,ny,u.team))return false;
+  u.y=ny;u.vx=dir*35;u.vy=-45;u.grounded=false;u.climbing=true;u.walk+=70*dt;climbs++;u.action="Карабкается";return true;
+ }
  void walkToward(Unit u,float goal,float speed,float dt){
   int dir=goal>=u.x?1:-1;u.face=dir;u.vx=dir*speed;
+  if(scramble(u,dir,dt))return;
   int[] o=obstruction(u,dir);
   if(o!=null&&u.grounded){int type=at(o[0],o[1]);if(type==WOOD&&owner[o[0]][o[1]]!=u.team){u.vx=0;startSword(u,null);}
-   else if(canJumpOver(u,dir))jump(u);else if(type!=EARTH)u.vx=0;}
+   else if(canJumpOver(u,dir))jump(u);else if(type==EARTH&&diggable(o[0],o[1])&&u.stuck>.65f){if(!u.archer)startSword(u,null);else if(u.attack<=0){u.attack=1.35f;launch(u,new float[]{u.x+dir*9,u.y-13,dir*ARROW_SPEED,0});}u.vx=0;}else if(type!=EARTH)u.vx=0;}
   // Only queue while the leading ally is close and is not moving. Never queue inside a duel.
   for(Unit v:units)if(v!=u&&v.team==u.team&&v.hp>0&&Math.abs(v.y-u.y)<19&&(v.x-u.x)*dir>0&&(v.x-u.x)*dir<17&&Math.abs(v.vx)<8&&!enemyNear(u,75)){u.vx=0;break;}
-  move(u,dt);
+  float old=u.x;move(u,dt);u.stuck=Math.abs(u.x-old)<.15f?u.stuck+dt:0;
  }
  boolean arrowSolid(float x,float y,int team){
   if(x<0||x>=WIDTH||y<0||y>=HEIGHT||at(col(x),row(y))!=0)return true;
@@ -271,8 +297,10 @@ final class BattleWorld {
   return best;
  }
  float[] manualTrajectory(Unit u){float angle=(float)Math.toRadians(u.aimAngle);return new float[]{u.x+u.face*10,u.y-21,u.face*ARROW_SPEED*(float)Math.cos(angle),ARROW_SPEED*(float)Math.sin(angle)};}
- void aimPlayer(float dx,float dy){if(!player.archer||Math.hypot(dx,dy)<4)return;if(Math.abs(dx)>2)player.face=dx<0?-1:1;player.aimAngle=(float)Math.max(-80,Math.min(75,Math.toDegrees(Math.atan2(dy,Math.abs(dx)))));}
- void firePlayerBow(boolean full){Unit u=player;if(u.hp<=0||u.stun>0||u.attack>0||u.windup>0||!u.archer)return;u.chargedShot=full&&u.skillCd<=0;if(u.chargedShot)u.skillCd=SKILL_CD;u.attack=u.chargedShot?1.6f:1.15f;launch(u,manualTrajectory(u));}
+ void targetAim(float x,float y){if(!player.archer)return;aimX=x;aimY=y;aimLocked=true;refreshAim();}
+ void refreshAim(){Unit u=player;if(!u.archer||!aimLocked)return;float dir=aimX>=u.x?1:-1;u.face=(int)dir;double x=Math.abs(aimX-(u.x+dir*10)),dy=aimY-(u.y-21),v2=ARROW_SPEED*ARROW_SPEED;double disc=v2*v2-ARROW_G*(ARROW_G*x*x-2*dy*v2);double angle=x<3?Math.atan2(dy,Math.max(1,x)):disc>=0?Math.atan((v2+(highArc?1:-1)*Math.sqrt(disc))/(ARROW_G*Math.max(1,x)))*-1:Math.atan2(dy,Math.max(1,x))-.45;u.aimAngle=(float)Math.max(-85,Math.min(85,Math.toDegrees(angle)));}
+ void aimPlayer(float dx,float dy){aimLocked=false;if(!player.archer||Math.hypot(dx,dy)<4)return;if(Math.abs(dx)>2)player.face=dx<0?-1:1;player.aimAngle=(float)Math.max(-80,Math.min(75,Math.toDegrees(Math.atan2(dy,Math.abs(dx)))));}
+ void firePlayerBow(boolean full){Unit u=player;if(u.hp<=0||u.stun>0||u.attack>0||u.windup>0||!u.archer)return;if(aimLocked)refreshAim();u.chargedShot=full&&u.skillCd<=0;if(u.chargedShot)u.skillCd=SKILL_CD;u.attack=u.chargedShot?1.6f:1.15f;launch(u,manualTrajectory(u));}
  void shoot(Unit u,Unit v){
   float[] a=v==null||v.hp<=0?null:trajectory(u,v);if(a==null||arrows.size()>=40){u.chargedShot=false;return;}
   launch(u,a);}
@@ -405,16 +433,16 @@ final class BattleWorld {
   u.action="Марш";walkToward(u,goal,84,dt);
  }
  void playerStep(float dt,int direction,boolean jumping){
-  if(player.hp<=0){playerRespawn-=dt;if(playerRespawn<=0){placeUnit(player,11*T+12);player.hp=player.maxHp();message("Снова в бой!");}return;}
+  if(player.hp<=0){playerRespawn-=dt;if(playerRespawn<=0){aimLocked=false;placeUnit(player,11*T+12);player.hp=player.maxHp();message("Снова в бой!");}return;}
   timers(player,dt);if(stunned(player,dt))return;if(slamStep(player,dt))return;if(dashStep(player,dt))return;if(player.windup>0)resolveSwing(player,dt,true);if(slamStep(player,dt))return;if(player.stun>0)return;
   if(playerGuard&&!player.archer&&player.windup<=0){cancelPlayerCharge();player.guard=.10f;}else player.guard=0;
   if(player.riposte>0&&playerAttack&&!playerGuard)player.guard=0;
   if(player.charging)player.charge=Math.min(CHARGE_TIME,player.charge+dt);
-  if(player.archer&&playerGuard&&!player.charging)player.aimAngle=-38;
+  if(player.archer&&aimLocked)refreshAim();
   if(playerAttack&&player.attack<=0&&player.guard<=0&&!player.charging)attackPlayer();
   if(player.flash>0&&player.parryFlash<=0){move(player,dt);return;}
-  player.vx=direction*(player.guard>0?55:player.charging?60:player.windup>0?65:142);if(direction!=0&&!(player.archer&&player.charging))player.face=direction;
-  Post ladder=jumping?ladderNear(player):null;if(ladder==null||!climb(player,ladder,dt)){if(jumping)jump(player);move(player,dt);}
+  player.vx=direction*(player.guard>0?55:player.charging?60:player.windup>0?65:142);if(direction!=0&&!(player.archer&&(player.charging||aimLocked)))player.face=direction;
+  Post ladder=jumping?ladderNear(player):null;if(ladder==null||!climb(player,ladder,dt)){if(jumping&&scramble(player,direction,dt))return;if(jumping)jump(player);move(player,dt);}
  }
  void step(float dt,int direction,boolean jumping){
   if(outcome!=0)return;time+=dt;noticeTime-=dt;shake=Math.max(0,shake-dt*18);int a=0,b=0;for(Post p:posts){if(p.team==1)a++;if(p.team==-1)b++;}gold=Math.min(999,gold+dt*(.35f+a*.55f));redGold=Math.min(999,redGold+dt*(.35f+b*.55f));
@@ -428,6 +456,7 @@ final class BattleWorld {
   for(int i=units.size()-1;i>=0;i--){Unit u=units.get(i);if(u.hp<=0){dust(u.x,u.y-12,u.team==1?0xff8bc5ff:0xffd76d59,12);units.remove(i);}}
   for(int i=debris.size()-1;i>=0;i--){Debris d=debris.get(i);d.life-=dt;d.vy+=GRAVITY*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.angle+=d.spin*dt;boolean hit=at(col(d.x),row(d.y+10))!=0||d.y+10>=HEIGHT;
    if(hit||d.life<=0){if(hit){dust(d.x,d.y,0xffad9e84,8);shake=Math.max(shake,2);for(Unit u:units)if(Math.abs(u.x-d.x)<21&&Math.abs(u.y-d.y)<32){u.hp=Math.max(0,u.hp-10);u.flash=.2f;}}debris.remove(i);}}
+  updateRubble(dt);
   for(int i=sparks.size()-1;i>=0;i--){Spark p=sparks.get(i);p.life-=dt;p.vy+=420*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.life<=0)sparks.remove(i);}
   if(blue<=0||red<=0){outcome=blue<=0?-1:1;emit(outcome==1?5:6);}
  }
@@ -461,10 +490,13 @@ final class BattleWorld {
   w.reset();test=w.player;w.placeUnit(test,275);test.y-=48;test.grounded=false;test.vy=0;e1=new Unit(-1,false);w.placeUnit(e1,260);e2=new Unit(-1,false);w.placeUnit(e2,300);w.units.add(e1);w.units.add(e2);check(w.startSlam(test),"air attack starts fall");check(e1.hp==60,"no damage before landing");for(int n=0;n<40;n++)w.slamStep(test,1f/60);check(w.slams==1&&e1.hp==45&&e2.hp==45,"landing hits radius once");
   w.reset();p=w.posts.get(0);w.placeUnit(w.player,p.x()-39);check(w.ladderNear(w.player)==null&&!w.climb(w.player,p,.016f)&&w.platformContact(p.x()-39,w.roofY(p)-1,w.roofY(p)+1,1)==Float.POSITIVE_INFINITY,"hostile ladder and roof denied");p.gate=0;check(w.ladderNear(w.player)==p,"breached ladder available");
   w.reset();p=w.posts.get(0);p.team=1;Unit assault=new Unit(1,false),watch=new Unit(1,false);watch.archer=true;w.placeUnit(assault,p.x()+80);w.placeUnit(watch,p.x()-39);w.units.add(assault);w.units.add(watch);w.assignTactics();check(assault.role==ASSAULT&&watch.role==HOLD&&watch.station==p,"roles preserve attacker and assign archer garrison");p.team=-1;w.assignTactics();check(watch.role==SUPPORT&&watch.station==null,"lost fort releases garrison");Unit reserve=new Unit(1,false),invader=new Unit(-1,false);w.placeUnit(reserve,270);w.placeUnit(invader,300);w.units.add(reserve);w.units.add(invader);w.assignTactics();check(reserve.role==DEFEND&&assault.role==ASSAULT,"base threatened activates a defender but keeps an attacker");
-  w.reset();int bx=26,by=w.ground[bx]-1;w.put(bx,by,WOOD,1);w.damage(bx,by,16);w.damage(bx,by,16);check(w.at(bx,by)==WOOD&&w.hp[bx][by]==16,"wood needs multiple hits");w.damage(bx,by,16);check(w.at(bx,by)==0,"third sword hit breaks wood");w.put(bx,by,STONE,1);w.damage(bx,by,999);check(w.at(bx,by)==STONE,"stone indestructible");int gy=w.ground[bx];w.damage(bx,gy,1);check(w.at(bx,gy)==0&&w.ground[bx]==gy+1,"earth breaks in one hit");w.damage(bx,gy+1,1);w.damage(bx,gy+2,1);check(w.ground[bx]==gy+2,"depth limit protects navigation");
+  w.reset();int bx=29,by=w.ground[bx]-1;w.put(bx,by,WOOD,1);w.damage(bx,by,16);w.damage(bx,by,16);check(w.at(bx,by)==WOOD&&w.hp[bx][by]==16,"wood needs multiple hits");w.damage(bx,by,16);check(w.at(bx,by)==0,"third sword hit breaks wood");w.put(bx,by,STONE,1);w.damage(bx,by,999);check(w.at(bx,by)==STONE,"stone indestructible");int gy=w.ground[bx];w.damage(bx,gy,1);check(w.at(bx,gy)==0&&w.ground[bx]==gy+1,"earth breaks in one hit");w.damage(bx,gy+1,1);w.damage(bx,gy+2,1);check(w.ground[bx]==gy+3,"no two-block depth cap");while(w.diggable(bx,w.ground[bx]))w.damage(bx,w.ground[bx],1);check(w.ground[bx]==R-1,"only map bedrock limits depth");check(!w.rubble.isEmpty(),"physical rubble emitted");
   w.reset();p=w.posts.get(0);p.team=-1;p.gate=0;w.placeUnit(w.player,p.x());Unit roofGuard=new Unit(-1,false);w.placeUnit(roofGuard,p.x());roofGuard.y=w.roofY(p);w.units.add(roofGuard);w.capture(10);check(p.team==-1,"roof defender prevents capture");roofGuard.hp=0;w.capture(3);check(p.team==-1,"owned fort requires longer capture");w.capture(3);check(p.team==1,"capture after defenders defeated");w.damagePanel(p,0,12);check(p.panels[0]==36,"arrow damages wood parapet");w.damagePanel(p,0,36);check(p.panels[0]==0,"parapet can be destroyed");
   w.reset();w.changeClass();w.aimPlayer(-100,-100);w.firePlayerBow(false);check(w.arrows.get(0).vx<0&&w.arrows.get(0).vy<0,"manual aimed arrow follows selected direction");
   w.reset();w.placeUnit(bow,240);int wx=11,wy=w.ground[wx]-1;w.put(wx,wy,WOOD,-1);Arrow impact=new Arrow(bow,wx*T+12,wy*T+12,100,0,9);for(int n=0;n<3;n++)w.arrowImpact(impact);check(w.at(wx,wy)==WOOD,"three arrows do not break wood");w.arrowImpact(impact);check(w.at(wx,wy)==0,"four arrows break wood");
-  System.out.println("PASS: manual aim, stronger siege, roof defense, destructible materials and previous regressions");
+  w.reset();p=w.posts.get(0);int pi=p.col+4,pg=w.ground[pi];w.damage(pi,pg,999);check(w.at(pi,pg)==EARTH,"protected approach survives impact");int tunnel=30,ty=w.ground[tunnel];w.damage(tunnel,ty,1);w.damage(tunnel,ty+1,1);w.damage(tunnel+1,ty+1,1);check(w.at(tunnel+1,ty+1)==0&&w.at(tunnel+1,ty)==EARTH,"side excavation makes roofed tunnel");
+  w.reset();int pit=30;for(int k=0;k<5;k++)w.damage(pit,w.ground[pit],1);Unit crawler=new Unit(1,false);w.placeUnit(crawler,pit*T+12);float target=(pit+1)*T+12;for(int n=0;n<240;n++)w.walkToward(crawler,target,84,1f/60);check(crawler.x>pit*T+T&&w.climbs>0,"AI exits deep pit using wall climb");
+  w.reset();w.changeClass();w.targetAim(w.player.x+140,w.player.y-17);float[] aim=w.manualTrajectory(w.player);float flight=(w.aimX-aim[0])/aim[2];check(Math.abs(aim[1]+aim[3]*flight+.5f*ARROW_G*flight*flight-w.aimY)<2,"target aim ballistic solution");
+  System.out.println("PASS: unrestricted exposed excavation, protected approaches, deep pit climbing, rubble, target aiming and prior regressions");
  }
 }
