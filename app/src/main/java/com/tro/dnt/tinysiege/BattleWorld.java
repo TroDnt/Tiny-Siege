@@ -101,10 +101,11 @@ final class BattleWorld {
   for(int j=b;j>=a;j--)if(at(i,j)!=0)return new int[]{i,j};return null;
  }
  boolean canJumpOver(Unit u,int dir){float xx=u.x+dir*(BODY_W+T+2);float yy=u.y-2*T-3;return !blocked(u.x,u.y-T)&&!blocked(u.x,yy)&&!blocked(xx,yy);}
+ boolean clearStrike(Unit a,Unit b){for(int k=1;k<5;k++){float t=k/5f;if(at(col(a.x+(b.x-a.x)*t),row(a.y-14+(b.y-a.y)*t))!=0)return false;}return true;}
  void attack(Unit u,Unit target){if(u.attack>0)return;u.attack=.62f;target.hp-=13;target.flash=.16f;target.vx=u.face*55;target.vy=Math.min(target.vy,-65);dust(target.x,target.y-16,0xffffd195,5);emit(2);}
  void ai(Unit u,float dt){
-  u.attack=Math.max(0,u.attack-dt);u.flash=Math.max(0,u.flash-dt);int dir=u.team;Unit target=null;float nearest=35;
-  for(Unit v:units)if(v.team!=u.team&&v.hp>0&&Math.abs(v.y-u.y)<26){float d=Math.abs(v.x-u.x);if(d<nearest){nearest=d;target=v;}}
+  u.attack=Math.max(0,u.attack-dt);u.flash=Math.max(0,u.flash-dt);if(u.flash>0){move(u,dt);return;}int dir=u.team;Unit target=null;float nearest=35;
+  for(Unit v:units)if(v.team!=u.team&&v.hp>0&&Math.abs(v.y-u.y)<26){float d=Math.abs(v.x-u.x);if(d<nearest&&clearStrike(u,v)){nearest=d;target=v;}}
   if(target!=null){u.face=target.x>=u.x?1:-1;u.vx=0;attack(u,target);move(u,dt);return;}
   float core=coreX(-u.team);dir=core>u.x?1:-1;u.face=dir;
   if(Math.abs(core-u.x)<24&&Math.abs(u.y-coreY(-u.team))<30){u.vx=0;if(u.attack<=0){u.attack=.75f;if(u.team==1)red-=12;else blue-=12;emit(2);shake=2;dust(core,coreY(-u.team)-15,0xffffd181,5);}move(u,dt);return;}
@@ -113,7 +114,7 @@ final class BattleWorld {
    int type=at(o[0],o[1]),own=owner[o[0]][o[1]];
    if(type!=EARTH&&own!=u.team){u.vx=0;if(u.attack<=0){u.attack=.7f;damage(o[0],o[1],16);}}
    else if(canJumpOver(u,dir)){jump(u);}
-   else if(type!=EARTH){u.vx=0;if(u.attack<=0){u.attack=.85f;damage(o[0],o[1],9);}} // clear an impassable friendly obstruction as last resort
+   else if(type!=EARTH){u.vx=0;} // friendly walls are never damaged by friendly troops
   }
   // Avoid all same-team units stacking on one pixel; troops queue behind a fighter.
   if(u.grounded)for(Unit v:units)if(v!=u&&v.team==u.team&&v.hp>0&&Math.abs(v.y-u.y)<20&&(v.x-u.x)*dir>0&&(v.x-u.x)*dir<15&&Math.abs(v.vx)<10){u.vx=0;break;}
