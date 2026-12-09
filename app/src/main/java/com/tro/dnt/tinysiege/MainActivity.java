@@ -27,14 +27,14 @@ public class MainActivity extends Activity {
    if(bitmap!=null)bitmap.recycle();bitmap=Bitmap.createBitmap(W*2,H*2,Bitmap.Config.ARGB_8888);c=new Canvas(bitmap);c.scale(2,2);clearControls();layout();camera(1);}
   void clearControls(){held.clear();stickId=-1;stickDirection=0;stickKnob=0;world.cancelPlayerCharge();}
   void layout(){bottom=H-(portrait?115:100);float y=bottom+37;
-   buttons[0].set(8,y+8,62,y+62);buttons[1].set(67,y+8,121,y+62);
-   buttons[2].set(W-68,y-7,W-16,y+45);
-   buttons[4].set(W-182,y+8,W-130,y+60);
-   buttons[3].set(W-123,y+6,W-57,y+72);
+   buttons[0].set(8,H-62,62,H-8);buttons[1].set(67,H-62,121,H-8);
+   buttons[2].set(W-61,H-61,W-9,H-9);
+   buttons[4].set(W-181,H-61,W-129,H-9);
+   buttons[3].set(W-124,H-64,W-66,H-6);
    buttons[5].set(W-136,bottom+17,W-73,bottom+34);buttons[6].set(W-69,bottom+17,W-8,bottom+34);
    buttons[7].set(W-50,5,W-5,28);buttons[8].set(W-102,5,W-54,28);buttons[9].set(W-153,5,W-106,28);
    buttons[10].set(8,top+38,124,top+61);
-   stickX=65;stickY=y+34;stickOrigin=stickX;stickKnob=0;zoom=portrait?.94f:.84f;
+   stickX=65;stickY=H-35;stickOrigin=stickX;stickKnob=0;zoom=portrait?.94f:.84f;
   }
   int movement(){return controlMode==1?stickDirection:(down(2)?1:0)-(down(1)?1:0);}
   void updateStick(float x){float dx=x-stickOrigin;stickKnob=clamp(dx,-25,25);stickDirection=dx<-7?-1:dx>7?1:0;}
