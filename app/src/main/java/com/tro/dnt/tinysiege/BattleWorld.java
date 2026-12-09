@@ -5,6 +5,8 @@ final class BattleWorld {
  static final int T=24,N=82,R=24,WIDTH=N*T,HEIGHT=R*T;
  static final int WOOD=1,STONE=2,EARTH=3;
  static final int GATE_MAX=120,ARMY_CAP=4;
+ static final float SWORD_CD=.95f,SWORD_WINDUP=.20f,PARRY_STUN=.78f,PARRY_PUSH=76f;
+ int parries,counterHits;
  static final int UNIT_UPGRADE=32,POST_UPGRADE=65,BASE_UPGRADE=100;
  int blueLevel=1,redLevel=1;float playerRespawn,baseDecision;
  boolean playerAttack,playerGuard;
@@ -30,7 +32,7 @@ final class BattleWorld {
  int blue,red,wave,kills,outcome,combatDeaths; String notice="";
  final int[] sounds=new int[7];
  static final class Unit {
-  float x,y,vx,vy,attack,flash,walk,stuck,guard,guardCd,windup,repair; int team,hp=60,face,level=1,xp,coins; float choice,retreat; boolean grounded,engineer,climbing,archer; float aimAngle,shootFlash; Unit target; Post guardPost; String action=""; int maxHp(){return (archer?42:60)+8*(level-1);} int power(){return (archer?9:12)+3*(level-1);}
+  float x,y,vx,vy,attack,flash,walk,stuck,guard,guardCd,windup,repair; int team,hp=60,face,level=1,xp,coins; float choice,retreat; boolean grounded,engineer,climbing,archer; float aimAngle,shootFlash,stun,parryFlash,riposte,slashFlash; boolean guardHeld; Unit target; Post guardPost; String action=""; int maxHp(){return (archer?42:60)+8*(level-1);} int power(){return (archer?9:12)+3*(level-1);}
   Unit(int t,boolean e){team=t;face=t;engineer=e;}
  }
  static final class Debris{float x,y,vy,vx,angle,spin,life=4;int type;Debris(float a,float b,int t){x=a;y=b;type=t;}}
@@ -45,7 +47,7 @@ final class BattleWorld {
    if(i>=62&&i<70)h=17+Math.min(2,Math.min(i-61,70-i));
    ground[i]=h;for(int j=h;j<R;j++)tile[i][j]=EARTH;
   }
-  units.clear();arrows.clear();arrowsFired=arrowHits=0;debris.clear();sparks.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(41,"Перевал"));posts.add(new Post(59,"Восточный форт"));
+  units.clear();arrows.clear();arrowsFired=arrowHits=parries=counterHits=0;debris.clear();sparks.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(41,"Перевал"));posts.add(new Post(59,"Восточный форт"));
   fort(3,1);fort(72,-1);placeUnit(player,11*T+12);player.level=1;player.xp=0;player.coins=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;
   gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Возьми аванпосты и штурмуй крепость!");
  }
@@ -65,7 +67,7 @@ final class BattleWorld {
  int row(float y){return (int)Math.floor(y/T);}
  float floor(float x){return ground[Math.max(0,Math.min(N-1,col(x)))]*T;}
  void put(int i,int j,int t,int o){if(!valid(i,j))return;tile[i][j]=t;owner[i][j]=o;hp[i][j]=t==WOOD?48:100;}
- void placeUnit(Unit u,float x){u.x=x;u.y=floor(x)-.02f;u.vx=u.vy=u.attack=u.flash=u.walk=u.stuck=0;u.grounded=true;u.face=u.team;u.guard=u.guardCd=u.windup=u.repair=0;u.target=null;u.guardPost=null;u.climbing=false;u.choice=u.retreat=u.shootFlash=0;u.aimAngle=0;u.action="";}
+ void placeUnit(Unit u,float x){u.x=x;u.y=floor(x)-.02f;u.vx=u.vy=u.attack=u.flash=u.walk=u.stuck=0;u.grounded=true;u.face=u.team;u.guard=u.guardCd=u.windup=u.repair=0;u.target=null;u.guardPost=null;u.climbing=false;u.choice=u.retreat=u.shootFlash=u.stun=u.parryFlash=u.riposte=u.slashFlash=0;u.guardHeld=false;u.aimAngle=0;u.action="";}
  float coreX(int team){return (team==1?6.5f:75.5f)*T;}
  float coreY(int team){return floor(coreX(team));}
  boolean overlap(float x,float y,float half,float height,int i,int j){return x+half>i*T+.01f&&x-half<(i+1)*T-.01f&&y>j*T+.01f&&y-height<(j+1)*T-.01f;}
@@ -125,7 +127,8 @@ final class BattleWorld {
   emit(4);if(announce)message("Крепость: уровень "+(level+1));return true;
  }
  void improveNearby(){if(player.hp<=0)return;for(Post p:posts)if(Math.abs(player.x-p.x())<100){if(!improvePost(player,p,true))message("Нужен свой форт, золото и тишина");return;}if(!improveBase(player,true))message("Подойди к своему форту или крепости");}
- void attackPlayer(){if(player.hp<=0||player.attack>0||player.guard>0)return;player.attack=.72f;player.windup=.17f;player.target=null;player.action="Удар";}
+ boolean startSword(Unit u,Unit v){if(u.hp<=0||u.archer||u.stun>0||u.attack>0||u.guard>0||u.windup>0)return false;u.attack=SWORD_CD;u.windup=SWORD_WINDUP;u.target=v;u.action="Замах";return true;}
+ void attackPlayer(){startSword(player,null);}
  int[] obstruction(Unit u,int dir){
   int i=col(u.x+dir*(BODY_W+4));int a=row(u.y-BODY_H+2),b=row(u.y-2);
   for(int j=b;j>=a;j--)if(at(i,j)!=0)return new int[]{i,j};return null;
@@ -160,11 +163,13 @@ final class BattleWorld {
   }
   return false;
  }
- void hit(Unit a,Unit b){hurt(a,b,a.power(),a.x,a.face);}
- void hurt(Unit a,Unit b,int strength,float origin,int direction){
+ void hit(Unit a,Unit b){hurt(a,b,a.power(),a.x,a.face,true);}
+ void hurt(Unit a,Unit b,int strength,float origin,int direction,boolean melee){
   if(b.hp<=0)return;boolean facing=(origin-b.x)*b.face>=0;int damage;
-  if(b.guard>0&&facing){damage=2;b.vx=direction*20;b.flash=.07f;b.guardCd=.85f;dust(b.x+b.face*9,b.y-19,0xffecf4d6,8);award(b,2,1);}
-  else{damage=strength;b.flash=.14f;b.vx=direction*54;b.vy=Math.min(b.vy,-48);b.guard=0;b.windup=0;b.target=null;dust(b.x,b.y-16,0xffffcf85,6);}
+  if(b.guard>0&&facing&&b.stun<=0){damage=2;b.parryFlash=.22f;b.flash=.07f;b.guardCd=.85f;dust(b.x+b.face*9,b.y-19,0xffecf4d6,8);award(b,2,1);
+   if(melee&&a.hp>0){parries++;a.stun=PARRY_STUN;a.vx=-direction*PARRY_PUSH;a.vy=Math.min(a.vy,-45);a.windup=0;a.target=null;a.guard=0;a.slashFlash=0;a.flash=0;a.attack=Math.max(a.attack,PARRY_STUN);a.action="Оглушён";b.riposte=.95f;b.attack=0;shake=Math.max(shake,2);}
+  }
+  else{damage=strength;if(b.stun>0&&melee){damage=(int)Math.ceil(strength*1.5f);counterHits++;}b.flash=.14f;b.vx=direction*54;b.vy=Math.min(b.vy,-48);b.guard=0;b.windup=0;b.target=null;dust(b.x,b.y-16,0xffffcf85,6);}
   b.hp=Math.max(0,b.hp-damage);award(a,damage>2?4:1,damage>2?4:1);
   if(b.hp==0){combatDeaths++;award(a,14,18);if(a.team==1&&b.team==-1)kills++;if(b==player){playerRespawn=5;message("Возрождение через 5 секунд");}}
   emit(2);
@@ -182,17 +187,18 @@ final class BattleWorld {
   int[] o=obstruction(u,u.face);if(o!=null&&at(o[0],o[1])!=EARTH&&owner[o[0]][o[1]]!=u.team){damage(o[0],o[1],18);award(u,2,2);}
  }
  void timers(Unit u,float dt){
-  u.shootFlash=Math.max(0,u.shootFlash-dt);u.attack=Math.max(0,u.attack-dt);u.flash=Math.max(0,u.flash-dt);u.guard=Math.max(0,u.guard-dt);u.guardCd=Math.max(0,u.guardCd-dt);u.repair=Math.max(0,u.repair-dt);u.choice=Math.max(0,u.choice-dt);u.retreat=Math.max(0,u.retreat-dt);
+  u.shootFlash=Math.max(0,u.shootFlash-dt);u.parryFlash=Math.max(0,u.parryFlash-dt);u.riposte=Math.max(0,u.riposte-dt);u.slashFlash=Math.max(0,u.slashFlash-dt);u.attack=Math.max(0,u.attack-dt);u.flash=Math.max(0,u.flash-dt);u.guard=Math.max(0,u.guard-dt);u.guardCd=Math.max(0,u.guardCd-dt);u.repair=Math.max(0,u.repair-dt);u.choice=Math.max(0,u.choice-dt);u.retreat=Math.max(0,u.retreat-dt);
  }
+ boolean stunned(Unit u,float dt){if(u.stun<=0)return false;u.stun=Math.max(0,u.stun-dt);u.action="Оглушён";u.guard=0;u.windup=0;u.target=null;move(u,dt);u.vx*=Math.pow(.025,dt);if(u.stun<=0)u.vx=0;return true;}
  void resolveSwing(Unit u,float dt,boolean manual){
-  u.windup-=dt;if(u.windup>0)return;Unit v=u.target;u.target=null;
+  u.windup-=dt;if(u.windup>0)return;u.slashFlash=.18f;Unit v=u.target;u.target=null;
   if(manual){v=nearest(u,34,29,true);if(v!=null&&(v.x-u.x)*u.face< -2)v=null;}
   if(strikeReach(u,v))hit(u,v);else if(manual||v==null)swingAtWorld(u);
  }
  void walkToward(Unit u,float goal,float speed,float dt){
   int dir=goal>=u.x?1:-1;u.face=dir;u.vx=dir*speed;
   int[] o=obstruction(u,dir);
-  if(o!=null&&u.grounded){int type=at(o[0],o[1]);if(type!=EARTH&&owner[o[0]][o[1]]!=u.team){u.vx=0;if(u.attack<=0){u.attack=.72f;u.windup=.18f;u.target=null;}}
+  if(o!=null&&u.grounded){int type=at(o[0],o[1]);if(type!=EARTH&&owner[o[0]][o[1]]!=u.team){u.vx=0;startSword(u,null);}
    else if(canJumpOver(u,dir))jump(u);else if(type!=EARTH)u.vx=0;}
   // Only queue while the leading ally is close and is not moving. Never queue inside a duel.
   for(Unit v:units)if(v!=u&&v.team==u.team&&v.hp>0&&Math.abs(v.y-u.y)<19&&(v.x-u.x)*dir>0&&(v.x-u.x)*dir<17&&Math.abs(v.vx)<8&&!enemyNear(u,75)){u.vx=0;break;}
@@ -225,7 +231,7 @@ final class BattleWorld {
  boolean arrowUnit(Arrow a,Unit v){
   if(v.hp<=0||v.team==a.shooter.team||Math.abs(a.x-v.x)>BODY_W||a.y<v.y-BODY_H||a.y>v.y)return false;
   // A knight can catch an incoming arrow with a raised shield.
-  int dir=a.vx>=0?1:-1;hurt(a.shooter,v,a.shooter.power(),a.x-dir*20,dir);arrowHits++;return true;
+  int dir=a.vx>=0?1:-1;hurt(a.shooter,v,a.shooter.power(),a.x-dir*20,dir,false);arrowHits++;return true;
  }
  void flyArrows(float dt){
   for(int i=arrows.size()-1;i>=0;i--){Arrow a=arrows.get(i);a.life-=dt;boolean done=a.life<=0;
@@ -271,20 +277,21 @@ final class BattleWorld {
   u.action="Поддержка";walkToward(u,goal,77,dt);if(u.windup>0&&u.target==null){u.windup=0;u.attack=0;}
  }
  void ai(Unit u,float dt){
-  timers(u,dt);if(u.archer){archerAI(u,dt);return;}if(u.windup>0){u.action="Удар";u.vx=0;resolveSwing(u,dt,false);move(u,dt);return;}
+  timers(u,dt);if(stunned(u,dt))return;if(u.archer){archerAI(u,dt);return;}if(u.windup>0){u.action="Удар";u.vx=0;resolveSwing(u,dt,false);move(u,dt);return;}
   if(u.flash>0){move(u,dt);return;}
   if(u.guardCd<=0&&u.grounded){for(Arrow a:arrows)if(a.shooter.team!=u.team&&Math.abs(a.x-u.x)<52&&Math.abs(a.y-(u.y-16))<15&&(u.x-a.x)*a.vx>0){u.face=a.x>=u.x?1:-1;u.guard=.34f;u.guardCd=1.05f;break;}}
-  if(u.guard>0){u.action="Щит";u.vx=0;move(u,dt);return;}
+  if(u.guard>0&&u.parryFlash<=0){u.action="Щит";u.vx=0;move(u,dt);return;}
+  if(u.riposte>0&&u.parryFlash<=0)u.guard=0;
   // An enemy can be approached from far outside sword reach; the old AI stopped at the flag first.
   Unit target=nearest(u,125,52,true);
   if(target!=null){
    float distance=Math.abs(target.x-u.x);int dir=target.x>=u.x?1:-1;u.face=dir;
    if(strikeReach(u,target)){
     u.action="Бой";u.vx=0;
-    if(target.windup>0&&(target.target==u||target==player)&&u.guardCd<=0&&u.grounded){u.guard=.31f;u.guardCd=1.05f;}
+    if(target.windup>0&&(target.target==u||target==player)&&u.guardCd<=0&&u.grounded&&u.riposte<=0){u.guard=.31f;u.guardCd=1.05f;}
     if(u.guard>0){u.action="Щит";move(u,dt);return;}
-    if(u.attack<=0){u.attack=.69f+rng.nextFloat()*.16f;u.windup=.17f+rng.nextFloat()*.07f;u.target=target;}
-    else if(u.attack<.32f&&distance<22&&u.grounded&&u.choice<=0){u.choice=.55f;if(rng.nextFloat()<.42f)u.retreat=.12f;}
+    if(u.attack<=0){startSword(u,target);}
+    else if(u.attack<.32f&&u.riposte<=0&&distance<22&&u.grounded&&u.choice<=0){u.choice=.55f;if(rng.nextFloat()<.42f)u.retreat=.12f;}
     if(u.retreat>0&&u.windup<=0)u.vx=-dir*58;
     move(u,dt);return;
    }
@@ -293,7 +300,7 @@ final class BattleWorld {
   // If a gate separates enemies, break it instead of waiting for capture.
   Post obj=objective(u.team);float goal=obj!=null?obj.x():coreX(-u.team);
   if(obj!=null&&gateBlocks(obj,u.team)&&Math.abs(obj.x()-u.x)<32&&Math.abs(u.y-postY(obj))<60){
-   u.face=obj.x()>=u.x?1:-1;u.action="Штурм";u.vx=0;if(u.attack<=0){u.attack=.70f;u.windup=.18f;u.target=null;}move(u,dt);return;
+   u.face=obj.x()>=u.x?1:-1;u.action="Штурм";u.vx=0;startSword(u,null);move(u,dt);return;
   }
   if(u.repair>0||repair(u,dt)){u.action="Ремонт";u.vx=0;move(u,dt);return;}
   if(u.choice<=0){u.choice=1.0f;improveUnit(u,false);for(Post p:posts)if(p.team==u.team&&p.gate>0&&improvePost(u,p,false))break;}
@@ -301,15 +308,16 @@ final class BattleWorld {
   u.guardPost=null;
   for(Post p:posts)if(Math.abs(u.x-p.x())<49&&Math.abs(u.y-roofY(p))<3){goal=p.x()+u.team*65;break;}
   if(obj!=null&&Math.abs(goal-obj.x())<1&&Math.abs(goal-u.x)<5){u.action="Захват";u.vx=0;move(u,dt);return;}
-  if(obj==null&&Math.abs(goal-coreX(-u.team))<1&&Math.abs(goal-u.x)<28&&Math.abs(u.y-coreY(-u.team))<30){u.action="Штурм";u.face=goal>=u.x?1:-1;u.vx=0;if(u.attack<=0){u.attack=.75f;u.windup=.18f;u.target=null;}move(u,dt);return;}
+  if(obj==null&&Math.abs(goal-coreX(-u.team))<1&&Math.abs(goal-u.x)<28&&Math.abs(u.y-coreY(-u.team))<30){u.action="Штурм";u.face=goal>=u.x?1:-1;u.vx=0;startSword(u,null);move(u,dt);return;}
   u.action="Марш";walkToward(u,goal,84,dt);
  }
  void playerStep(float dt,int direction,boolean jumping){
   if(player.hp<=0){playerRespawn-=dt;if(playerRespawn<=0){placeUnit(player,11*T+12);player.hp=player.maxHp();message("Снова в бой!");}return;}
-  timers(player,dt);if(player.windup>0)resolveSwing(player,dt,true);
-  if(playerGuard&&player.windup<=0){player.guard=.10f;}else if(!playerGuard)player.guard=0;
+  timers(player,dt);if(stunned(player,dt))return;if(player.windup>0)resolveSwing(player,dt,true);if(player.stun>0)return;
+  if(playerGuard&&player.windup<=0){player.guard=.10f;}else player.guard=0;
+  if(player.riposte>0&&playerAttack&&!playerGuard)player.guard=0;
   if(playerAttack&&player.attack<=0&&player.guard<=0)attackPlayer();
-  if(player.flash>0){move(player,dt);return;}
+  if(player.flash>0&&player.parryFlash<=0){move(player,dt);return;}
   player.vx=direction*(player.guard>0?55:player.windup>0?65:142);if(direction!=0)player.face=direction;
   Post ladder=jumping?ladderNear(player):null;if(ladder==null||!climb(player,ladder,dt)){if(jumping)jump(player);move(player,dt);}
  }
@@ -336,7 +344,7 @@ final class BattleWorld {
   w.reset();int i=20,j=w.ground[20]-1;w.put(i,j,WOOD,1);w.put(i,j-1,WOOD,1);w.damage(i,j,100);check(w.at(i,j-1)==0&&!w.debris.isEmpty(),"collapse");
   w.reset();Post p=w.posts.get(0);check(w.blocked(p.x(),w.postY(p)-.02f,1),"neutral gate");p.team=1;check(!w.blocked(p.x(),w.postY(p)-.02f,1)&&w.blocked(p.x(),w.postY(p)-.02f,-1),"team gates");
   p.team=0;w.hitGate(p,120);w.placeUnit(w.player,p.x());w.capture(3);check(p.team==1,"capture breached post");
-  Unit u=new Unit(1,false),v=new Unit(-1,false);u.x=10;v.x=25;u.face=1;v.face=-1;v.guard=1;w.hit(u,v);check(v.hp==58,"shield reduces damage");v.guard=0;w.hit(u,v);check(v.hp==46&&u.xp>0&&u.coins>0,"normal damage and rewards");
+  Unit u=new Unit(1,false),v=new Unit(-1,false);u.x=10;v.x=25;u.face=1;v.face=-1;v.guard=1;w.hit(u,v);check(v.hp==58&&u.stun==PARRY_STUN&&u.vx<0&&v.attack==0,"shield parries, pushes and stuns attacker");check(!w.startSword(u,v),"stunned cannot attack");v.guard=0;w.hit(v,u);check(u.hp==42&&w.counterHits==1,"counterattack deals 150 percent");u.stun=0;v.stun=0;w.hit(u,v);check(v.hp==46&&u.xp>0&&u.coins>0,"normal damage and rewards");
   w.reset();p=w.posts.get(0);p.gate=0;p.team=1;w.placeUnit(u,p.x()-25);float cash=w.gold;check(w.repair(u,.016f)&&p.gate==24&&w.gold<cash,"AI repair cost");
   w.reset();u=new Unit(1,false);v=new Unit(-1,false);p=w.posts.get(1);p.gate=0;w.placeUnit(u,p.x()-21);w.placeUnit(v,p.x()+21);w.units.add(u);w.units.add(v);w.allyClock=w.enemyClock=999;for(int n=0;n<1800;n++)w.step(1f/60,0,false);check(u.hp==0||v.hp==0,"contested outpost must resolve by combat");
   w.reset();p=w.posts.get(0);p.team=1;w.gold=300;w.placeUnit(w.player,p.x()-25);check(w.improvePost(w.player,p,false)&&p.level==2&&p.maxGate()==180,"post upgrades");w.player.xp=30;w.player.coins=50;check(w.improveUnit(w.player,false)&&w.player.level==2&&w.player.maxHp()==68,"unit upgrades");w.placeUnit(w.player,w.coreX(1));check(w.improveBase(w.player,false)&&w.maxCore(1)==375,"base upgrades");
@@ -344,9 +352,11 @@ final class BattleWorld {
   w.reset();w.allyClock=999;w.enemyClock=999;w.spawn(1);for(int n=0;n<6600;n++)w.step(1f/60,0,false);check(w.posts.get(0).team==1&&w.posts.get(2).team==1&&w.red<300,"AI captures all points and attacks core");
   w.reset();for(int n=0;n<7200;n++){w.step(1f/60,0,false);check(w.count(1)<=ARMY_CAP&&w.count(-1)<=ARMY_CAP,"army cap");}System.out.println("Full match: time="+w.time+" kills blue="+w.kills+" total deaths="+w.combatDeaths+" posts="+w.posts.get(0).team+","+w.posts.get(1).team+","+w.posts.get(2).team);for(Unit soldier:w.units)System.out.println("unit "+soldier.team+" x="+soldier.x+" y="+soldier.y+" hp="+soldier.hp+" action="+soldier.action);check(w.combatDeaths>0,"full match has combat deaths on either team");
   w.reset();w.allyClock=w.enemyClock=999;Unit bow=new Unit(1,false);bow.archer=true;bow.hp=bow.maxHp();Unit dummy=new Unit(-1,false);w.placeUnit(bow,240);w.placeUnit(dummy,310);w.units.add(bow);w.units.add(dummy);check(bow.maxHp()==42,"archer health");check(w.trajectory(bow,dummy)!=null,"clear arrow trajectory");w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp<60&&w.arrowHits==1,"arrow flight and damage");
-  w.reset();w.placeUnit(bow,240);w.placeUnit(dummy,310);dummy.hp=60;dummy.face=-1;dummy.guard=2;w.units.add(dummy);w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp==58,"front shield blocks arrow");
+  w.reset();w.placeUnit(bow,240);w.placeUnit(dummy,310);dummy.hp=60;dummy.face=-1;dummy.guard=2;w.units.add(dummy);w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp==58&&bow.stun==0,"front shield blocks arrow without remote stun");
   w.reset();Post gate=w.posts.get(0);w.placeUnit(bow,gate.x()-30);w.placeUnit(dummy,gate.x()+30);check(w.trajectory(bow,dummy)==null,"closed gate stops arrow");
   w.reset();w.allyClock=w.enemyClock=999;check(w.spawn(1),"first sword");w.units.get(0).x+=50;check(w.spawn(1)&&w.units.get(1).archer,"mixed army");
-  System.out.println("PASS: archer class, mixed army, projectile flight, gate occlusion; terrain, combat, upgrades and army cap");
+  w.reset();w.allyClock=w.enemyClock=999;Unit test=w.player;check(w.startSword(test,null),"first swing");check(!w.startSword(test,null),"cooldown prevents spam");for(int n=0;n<40;n++)w.step(1f/60,0,false);check(!w.startSword(test,null),"cooldown persists after strike");for(int n=0;n<20;n++)w.step(1f/60,0,false);check(w.startSword(test,null),"cooldown ends");
+  w.reset();test=w.player;Unit defender=new Unit(-1,false);w.placeUnit(defender,test.x+18);defender.face=-1;defender.guard=1;w.hit(test,defender);float px=test.x;w.playerAttack=w.playerGuard=true;for(int n=0;n<20;n++)w.playerStep(1f/60,1,true);check(test.x<px&&test.stun>0&&test.windup==0&&test.guard==0,"player stun overrides held input and recoils");
+  System.out.println("PASS: parry stun, recoil, counter damage, sword cooldown, arrow block, archers, terrain, combat and upgrades");
  }
 }
