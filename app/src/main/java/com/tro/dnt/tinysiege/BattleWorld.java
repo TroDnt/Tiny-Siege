@@ -252,7 +252,7 @@ final class BattleWorld {
  }
  boolean arrowSolid(float x,float y,int team){
   if(x<0||x>=WIDTH||y<0||y>=HEIGHT||at(col(x),row(y))!=0)return true;
-  for(Post p:posts){if(gateBlocks(p,team)&&Math.abs(x-p.x())<5&&y>=postY(p)-57&&y<=postY(p))return true;if(p.team!=team&&panelAt(p,x,y)>=0)return true;if(Math.abs(x-p.x())<49)for(int k=0;k<p.level;k++)if(Math.abs(y-(postY(p)-68-54*k))<1.5f)return true;}
+  for(Post p:posts){if(gateBlocks(p,team)&&Math.abs(x-p.x())<5&&y>=postY(p)-57&&y<=postY(p))return true;if(p.team!=team&&(panelAt(p,x,y)>=0||p.level==3&&Math.abs(Math.abs(x-p.x())-43)<4&&y>=roofY(p)-24&&y<=roofY(p)))return true;if(Math.abs(x-p.x())<49)for(int k=0;k<p.level;k++)if(Math.abs(y-(postY(p)-68-54*k))<1.5f)return true;}
   return false;
  }
  float[] trajectory(Unit u,Unit v){
@@ -271,7 +271,7 @@ final class BattleWorld {
   return best;
  }
  float[] manualTrajectory(Unit u){float angle=(float)Math.toRadians(u.aimAngle);return new float[]{u.x+u.face*10,u.y-21,u.face*ARROW_SPEED*(float)Math.cos(angle),ARROW_SPEED*(float)Math.sin(angle)};}
- void aimPlayer(float dx,float dy){if(!player.archer||Math.hypot(dx,dy)<4)return;player.face=dx<0?-1:1;player.aimAngle=(float)Math.max(-80,Math.min(75,Math.toDegrees(Math.atan2(dy,Math.abs(dx)))));}
+ void aimPlayer(float dx,float dy){if(!player.archer||Math.hypot(dx,dy)<4)return;if(Math.abs(dx)>2)player.face=dx<0?-1:1;player.aimAngle=(float)Math.max(-80,Math.min(75,Math.toDegrees(Math.atan2(dy,Math.abs(dx)))));}
  void firePlayerBow(boolean full){Unit u=player;if(u.hp<=0||u.stun>0||u.attack>0||u.windup>0||!u.archer)return;u.chargedShot=full&&u.skillCd<=0;if(u.chargedShot)u.skillCd=SKILL_CD;u.attack=u.chargedShot?1.6f:1.15f;launch(u,manualTrajectory(u));}
  void shoot(Unit u,Unit v){
   float[] a=v==null||v.hp<=0?null:trajectory(u,v);if(a==null||arrows.size()>=40){u.chargedShot=false;return;}
@@ -359,7 +359,7 @@ final class BattleWorld {
   float goal=p.x()+u.team*30;if(Math.abs(u.x-goal)>8)walkToward(u,goal,80,dt);else{u.vx=0;u.face=u.team;move(u,dt);}u.action="Оборона форта";return true;
  }
  void ai(Unit u,float dt){
-  timers(u,dt);if(stunned(u,dt))return;if(slamStep(u,dt))return;if(dashStep(u,dt))return;if(u.archer){archerAI(u,dt);return;}if(u.windup>0){u.action="Удар";u.vx=0;resolveSwing(u,dt,false);move(u,dt);return;}
+  timers(u,dt);if(stunned(u,dt))return;if(slamStep(u,dt))return;if(dashStep(u,dt))return;if(!u.archer&&u.climbing){Post p=ladderNear(u);if(p!=null&&p.gate==0&&p.team!=u.team&&climb(u,p,dt)){u.action="Штурм стены";return;}}if(u.archer){archerAI(u,dt);return;}if(u.windup>0){u.action="Удар";u.vx=0;resolveSwing(u,dt,false);move(u,dt);return;}
   if(u.flash>0){move(u,dt);return;}
   if(u.guardCd<=0&&u.grounded){for(Arrow a:arrows)if(a.shooter.team!=u.team&&Math.abs(a.x-u.x)<52&&Math.abs(a.y-(u.y-16))<15&&(u.x-a.x)*a.vx>0){u.face=a.x>=u.x?1:-1;u.guard=.34f;u.guardCd=1.05f;break;}}
   if(u.guard>0&&u.parryFlash<=0){u.charging=false;u.charge=0;u.action="Щит";u.vx=0;move(u,dt);return;}
@@ -460,7 +460,7 @@ final class BattleWorld {
   w.reset();test=w.player;w.placeUnit(test,275);test.y-=48;test.grounded=false;test.vy=0;e1=new Unit(-1,false);w.placeUnit(e1,260);e2=new Unit(-1,false);w.placeUnit(e2,300);w.units.add(e1);w.units.add(e2);check(w.startSlam(test),"air attack starts fall");check(e1.hp==60,"no damage before landing");for(int n=0;n<40;n++)w.slamStep(test,1f/60);check(w.slams==1&&e1.hp==45&&e2.hp==45,"landing hits radius once");
   w.reset();p=w.posts.get(0);w.placeUnit(w.player,p.x()-39);check(w.ladderNear(w.player)==null&&!w.climb(w.player,p,.016f)&&w.platformContact(p.x()-39,w.roofY(p)-1,w.roofY(p)+1,1)==Float.POSITIVE_INFINITY,"hostile ladder and roof denied");p.gate=0;check(w.ladderNear(w.player)==p,"breached ladder available");
   w.reset();p=w.posts.get(0);p.team=1;Unit assault=new Unit(1,false),watch=new Unit(1,false);watch.archer=true;w.placeUnit(assault,p.x()+80);w.placeUnit(watch,p.x()-39);w.units.add(assault);w.units.add(watch);w.assignTactics();check(assault.role==ASSAULT&&watch.role==HOLD&&watch.station==p,"roles preserve attacker and assign archer garrison");p.team=-1;w.assignTactics();check(watch.role==SUPPORT&&watch.station==null,"lost fort releases garrison");Unit reserve=new Unit(1,false),invader=new Unit(-1,false);w.placeUnit(reserve,270);w.placeUnit(invader,300);w.units.add(reserve);w.units.add(invader);w.assignTactics();check(reserve.role==DEFEND&&assault.role==ASSAULT,"base threatened activates a defender but keeps an attacker");
-  w.reset();int bx=24,by=w.ground[bx]-1;w.put(bx,by,WOOD,1);w.damage(bx,by,16);w.damage(bx,by,16);check(w.at(bx,by)==WOOD&&w.hp[bx][by]==16,"wood needs multiple hits");w.damage(bx,by,16);check(w.at(bx,by)==0,"third sword hit breaks wood");w.put(bx,by,STONE,1);w.damage(bx,by,999);check(w.at(bx,by)==STONE,"stone indestructible");int gy=w.ground[bx];w.damage(bx,gy,1);check(w.at(bx,gy)==0&&w.ground[bx]==gy+1,"earth breaks in one hit");w.damage(bx,gy+1,1);w.damage(bx,gy+2,1);check(w.ground[bx]==gy+2,"depth limit protects navigation");
+  w.reset();int bx=26,by=w.ground[bx]-1;w.put(bx,by,WOOD,1);w.damage(bx,by,16);w.damage(bx,by,16);check(w.at(bx,by)==WOOD&&w.hp[bx][by]==16,"wood needs multiple hits");w.damage(bx,by,16);check(w.at(bx,by)==0,"third sword hit breaks wood");w.put(bx,by,STONE,1);w.damage(bx,by,999);check(w.at(bx,by)==STONE,"stone indestructible");int gy=w.ground[bx];w.damage(bx,gy,1);check(w.at(bx,gy)==0&&w.ground[bx]==gy+1,"earth breaks in one hit");w.damage(bx,gy+1,1);w.damage(bx,gy+2,1);check(w.ground[bx]==gy+2,"depth limit protects navigation");
   w.reset();p=w.posts.get(0);p.team=-1;p.gate=0;w.placeUnit(w.player,p.x());Unit roofGuard=new Unit(-1,false);w.placeUnit(roofGuard,p.x());roofGuard.y=w.roofY(p);w.units.add(roofGuard);w.capture(10);check(p.team==-1,"roof defender prevents capture");roofGuard.hp=0;w.capture(3);check(p.team==-1,"owned fort requires longer capture");w.capture(3);check(p.team==1,"capture after defenders defeated");w.damagePanel(p,0,12);check(p.panels[0]==36,"arrow damages wood parapet");w.damagePanel(p,0,36);check(p.panels[0]==0,"parapet can be destroyed");
   w.reset();w.changeClass();w.aimPlayer(-100,-100);w.firePlayerBow(false);check(w.arrows.get(0).vx<0&&w.arrows.get(0).vy<0,"manual aimed arrow follows selected direction");
   w.reset();w.placeUnit(bow,240);int wx=11,wy=w.ground[wx]-1;w.put(wx,wy,WOOD,-1);Arrow impact=new Arrow(bow,wx*T+12,wy*T+12,100,0,9);for(int n=0;n<3;n++)w.arrowImpact(impact);check(w.at(wx,wy)==WOOD,"three arrows do not break wood");w.arrowImpact(impact);check(w.at(wx,wy)==0,"four arrows break wood");
