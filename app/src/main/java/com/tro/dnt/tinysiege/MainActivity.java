@@ -118,6 +118,8 @@ public class MainActivity extends Activity {
    if(u.grounded)rect(u.x-10,u.y-1,20,2,0x55302c25);
    knightArt.draw(c,u,world.time);
    if(u.hp<u.maxHp()){rect(u.x-10,u.y-44,20,3,0xff33434b);rect(u.x-10,u.y-44,20*Math.max(0,u.hp)/u.maxHp(),3,u.team==1?0xff8ed1b0:0xffe89a75);}
+   if(u.stun>0){for(int k=0;k<3;k++){float a=world.time*9+k*2.094f;float x=u.x+(float)Math.cos(a)*10,y=u.y-40+(float)Math.sin(a)*3;rect(x-1,y-3,3,7,0xffffd96c);rect(x-3,y-1,7,3,0xffffd96c);}}
+   if(u.parryFlash>0){float x=u.x+u.face*13,y=u.y-23;rect(x-2,y-9,4,18,0xffffe2a4);rect(x-8,y-2,16,4,0xffffe2a4);}
    if(u.level>1)text("★"+u.level,u.x+13,u.y-38,9,0xffffda86);
   }
   void scene(){sky();c.save();c.clipRect(0,top,W,bottom);c.translate(shakeX,top);c.scale(zoom,zoom);c.translate(-camX,-camY);
@@ -146,7 +148,9 @@ public class MainActivity extends Activity {
    rect(0,top,W,20,0xb020303c);text(personal,8,top+14,11,0xfff3d9a1);
    if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+34,12,0xffffd987);
    else if(!portrait&&world.noticeTime>0)text(world.notice,Math.max(W*.51f,265),bottom+31,11,0xffffd987);
-   button(0,"◀",down(1));button(1,"▶",down(2));button(2,"Прыжок",down(3));button(3,"Меч",down(4));button(4,"Щит",down(5));button(5,"Форт ↑",false);button(6,"Боец ↑",false);
+   button(0,"◀",down(1));button(1,"▶",down(2));button(2,"Прыжок",down(3));button(3,world.player.stun>0?"Стан":world.player.attack>0?String.format(java.util.Locale.US,"%.1f с",world.player.attack):"Меч",down(4)&&world.player.attack<=0&&world.player.stun<=0);button(4,world.player.guard>0?"Блок":"Щит",world.player.guard>0);
+   RectF sword=buttons[3];if(world.player.attack>0||world.player.stun>0){float fraction=world.player.stun>0?world.player.stun/PARRY_STUN:world.player.attack/SWORD_CD;rect(sword.left+3,sword.bottom-7,(sword.width()-6)*Math.min(1,fraction),3,world.player.stun>0?0xffda7764:0xffd3ad62);}
+   if(world.player.stun>0)centered("ОГЛУШЁН",W/2f,top+48,13,0xffffc16f);else if(world.player.riposte>0)centered("КОНТРАТАКА!",W/2f,top+48,13,0xffffd96c);button(5,"Форт ↑",false);button(6,"Боец ↑",false);
    if(world.player.hp<=0&&world.outcome==0){float cy=(top+bottom)/2;rect(W/2f-105,cy-25,210,50,0xdd22333d);centered("Возрождение "+Math.max(0,(int)Math.ceil(world.playerRespawn))+" с",W/2f,cy+5,16,0xfff3d7a0);}
    if(world.outcome!=0){float yy=(bottom+top)/2-60;rect(0,top,W,bottom-top,0x8a13202c);rect(W/2f-145,yy,290,120,0xff253b49);centered(world.outcome==1?"ПОБЕДА!":"КРЕПОСТЬ ПАЛА",W/2f,yy+36,22,0xffffd480);centered("Побеждено врагов: "+world.kills,W/2f,yy+62,14,0xffe4eadf);centered("Коснись экрана для новой битвы",W/2f,yy+93,12,0xffe4eadf);}
   }
