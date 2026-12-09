@@ -199,7 +199,7 @@ final class BattleWorld {
   if(enemyNear(u,105))return false;
   for(Post p:posts)if(p.team==u.team&&p.gate<p.maxGate()&&p.repairClock<=0&&Math.abs(u.x-p.x())<45&&Math.abs(u.y-postY(p))<35){
    float funds=u.team==1?gold:redGold;if(funds<8)return false;
-   if(p.gate==0){boolean occupied=gateOverlap(p,player.x,player.y)&&player.team!=u.team;for(Unit v:units)if(v.team!=u.team&&gateOverlap(p,v.x,v.y))occupied=true;if(occupied)return false;}
+   if(p.gate==0){boolean occupied=inside(p,player)&&player.team!=u.team;for(Unit v:units)if(v.team!=u.team&&inside(p,v))occupied=true;if(occupied)return false;}
    u.vx=0;u.repair=.4f;p.gate=Math.min(p.maxGate(),p.gate+24);award(u,2,2);p.repairClock=.65f;if(u.team==1)gold-=8;else redGold-=8;emit(0);dust(p.x(),postY(p)-26,0xffe3c386,4);return true;
   }
   return false;
@@ -309,7 +309,8 @@ final class BattleWorld {
   Unit v=rangedTarget(u);
   if(v!=null){u.face=v.x>=u.x?1:-1;u.vx=0;float[] a=trajectory(u,v);u.aimAngle=(float)Math.toDegrees(Math.atan2(a[3],Math.abs(a[2])));
    u.action="Стрельба";if(u.attack<=0&&u.grounded){u.chargedShot=u.skillCd<=0&&Math.abs(v.x-u.x)>75;if(u.chargedShot)u.skillCd=SKILL_CD;u.attack=u.chargedShot?1.85f:1.35f;u.windup=u.chargedShot?CHARGE_TIME:.38f;u.target=v;}move(u,dt);return;}
-  if(u.choice<=0){u.choice=1;improveUnit(u,false);}
+  if(u.choice<=0){u.choice=1;improveUnit(u,false);if(u.role==HOLD&&u.station!=null)improvePost(u,u.station,false);}
+  if(u.role==HOLD&&repair(u,dt)){move(u,dt);return;}
   if(holdPosition(u,dt))return;
   // Prefer a nearby friendly tower with a useful view of advancing enemies.
   Post tower=null;float best=240;
