@@ -20,11 +20,24 @@ jobs:
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -path "*/bin/sdkmanager" -type f | sort -V | tail -n 1)"
           test -x "$SDKMANAGER"
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - run: gradle --no-daemon :app:assembleDebug
+      - name: Compile and sign APK without Gradle
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT="$SDK_ROOT/build-tools/35.0.0"
+          JAR="$SDK_ROOT/platforms/android-35/android.jar"
+          mkdir -p out/classes out/dex
+          sed 's/<manifest /<manifest package="com.tro.dnt.tinysiege" /' app/src/main/AndroidManifest.xml > out/AndroidManifest.xml
+          "$BT/aapt2" link -I "$JAR" --manifest out/AndroidManifest.xml --min-sdk-version 23 --target-sdk-version 35 --version-code 1 --version-name 0.1.0 -o out/unsigned.apk
+          javac --release 8 -encoding UTF-8 -classpath "$JAR" -d out/classes $(find app/src/main/java -name '*.java')
+          "$BT/d8" --lib "$JAR" --min-api 23 --output out/dex $(find out/classes -name '*.class')
+          zip -j out/unsigned.apk out/dex/classes*.dex
+          "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk
+          keytool -genkeypair -keystore out/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          "$BT/apksigner" sign --ks out/debug.keystore --ks-pass pass:android --key-pass pass:android --out out/Tiny-Siege.apk out/aligned.apk
+          "$BT/apksigner" verify --verbose out/Tiny-Siege.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Tiny-Siege-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: out/Tiny-Siege.apk
+          if-no-files-found: error
