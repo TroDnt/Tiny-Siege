@@ -332,15 +332,17 @@ final class BattleWorld {
   if(u.guard>0&&u.parryFlash<=0){u.charging=false;u.charge=0;u.action="Щит";u.vx=0;move(u,dt);return;}
   if(u.riposte>0&&u.parryFlash<=0)u.guard=0;
   // An enemy can be approached from far outside sword reach; the old AI stopped at the flag first.
-  Unit target=nearest(u,125,52,true);
+  Unit target=nearest(u,u.role==HOLD?85:u.role==DEFEND?105:125,52,true);
+  if(target!=null&&u.role==HOLD&&u.station!=null&&Math.abs(target.x-u.station.x())>105)target=null;
+  if(target!=null&&u.role==DEFEND&&Math.abs(target.x-coreX(u.team))>235)target=null;
   if(target!=null){
    float distance=Math.abs(target.x-u.x);int dir=target.x>=u.x?1:-1;u.face=dir;
-   if(u.charging){if(target.guard>0||distance>100){u.charging=false;u.charge=0;}else{u.charge+=dt;u.vx=0;if(u.charge>=CHARGE_TIME)beginDash(u);move(u,dt);return;}}
+   if(u.charging){if(target.guard>0||distance>100||u.role==DEFEND&&Math.abs(u.x-coreX(u.team))>190){u.charging=false;u.charge=0;}else{u.charge+=dt;u.vx=0;if(u.charge>=CHARGE_TIME)beginDash(u);move(u,dt);return;}}
    if(u.skillCd<=0&&u.attack<=0&&u.guard<=0&&u.grounded&&distance>=42&&distance<=76&&Math.abs(u.y-target.y)<22&&target.guard<=0&&target.stun<=0){u.charging=true;u.charge=0;u.vx=0;move(u,dt);return;}
    if(!u.grounded&&u.vy>=0&&Math.abs(u.x-target.x)<SLAM_RADIUS&&target.y>=u.y&&startSlam(u)){slamStep(u,dt);return;}
    if(strikeReach(u,target)){
     u.action="Бой";u.vx=0;
-    if(target.windup>0&&(target.target==u||target==player)&&u.guardCd<=0&&u.grounded&&u.riposte<=0){u.guard=.31f;u.guardCd=1.05f;}
+    if((target.windup>0||target.dash>0||target.charging&&target.charge>.42f)&&(target.target==u||target==player||target.dash>0||target.charging)&&u.guardCd<=0&&u.grounded&&u.riposte<=0){u.guard=.31f;u.guardCd=1.05f;}
     if(u.guard>0){u.action="Щит";move(u,dt);return;}
     if(u.attack<=0){startSword(u,target);}
     else if(u.attack<.32f&&u.riposte<=0&&distance<22&&u.grounded&&u.choice<=0){u.choice=.55f;if(rng.nextFloat()<.42f)u.retreat=.12f;}
@@ -419,7 +421,7 @@ final class BattleWorld {
   w.reset();check(w.canChangeClass()&&w.changeClass()&&w.player.archer&&w.player.hp==42,"base class switch");w.player.face=1;w.firePlayerBow(false);check(w.arrows.size()==1,"manual archer fires without target");w.player.attack=0;w.firePlayerBow(true);check(w.arrows.size()==4,"manual triple shot");w.placeUnit(w.player,900);check(!w.changeClass(),"class locked outside base");
   w.reset();test=w.player;w.placeUnit(test,275);test.y-=48;test.grounded=false;test.vy=0;e1=new Unit(-1,false);w.placeUnit(e1,260);e2=new Unit(-1,false);w.placeUnit(e2,300);w.units.add(e1);w.units.add(e2);check(w.startSlam(test),"air attack starts fall");check(e1.hp==60,"no damage before landing");for(int n=0;n<40;n++)w.slamStep(test,1f/60);check(w.slams==1&&e1.hp==45&&e2.hp==45,"landing hits radius once");
   w.reset();p=w.posts.get(0);w.placeUnit(w.player,p.x()-39);check(w.ladderNear(w.player)==null&&!w.climb(w.player,p,.016f)&&w.platformContact(p.x()-39,w.roofY(p)-1,w.roofY(p)+1,1)==Float.POSITIVE_INFINITY,"hostile ladder and roof denied");p.gate=0;check(w.ladderNear(w.player)==p,"breached ladder available");
-  w.reset();p=w.posts.get(0);p.team=1;Unit assault=new Unit(1,false),watch=new Unit(1,false);watch.archer=true;w.placeUnit(assault,p.x()+80);w.placeUnit(watch,p.x()-39);w.units.add(assault);w.units.add(watch);w.assignTactics();check(assault.role==ASSAULT&&watch.role==HOLD&&watch.station==p,"roles preserve attacker and assign archer garrison");p.team=-1;w.assignTactics();check(watch.role==SUPPORT&&watch.station==null,"lost fort releases garrison");
+  w.reset();p=w.posts.get(0);p.team=1;Unit assault=new Unit(1,false),watch=new Unit(1,false);watch.archer=true;w.placeUnit(assault,p.x()+80);w.placeUnit(watch,p.x()-39);w.units.add(assault);w.units.add(watch);w.assignTactics();check(assault.role==ASSAULT&&watch.role==HOLD&&watch.station==p,"roles preserve attacker and assign archer garrison");p.team=-1;w.assignTactics();check(watch.role==SUPPORT&&watch.station==null,"lost fort releases garrison");Unit reserve=new Unit(1,false),invader=new Unit(-1,false);w.placeUnit(reserve,270);w.placeUnit(invader,300);w.units.add(reserve);w.units.add(invader);w.assignTactics();check(reserve.role==DEFEND&&assault.role==ASSAULT,"base threatened activates a defender but keeps an attacker");
   System.out.println("PASS: playable archer, class restrictions, landing slam, hostile ladder roof lock, dynamic tactics and prior regressions");
  }
 }
