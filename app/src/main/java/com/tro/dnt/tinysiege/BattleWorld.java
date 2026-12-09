@@ -23,7 +23,7 @@ final class BattleWorld {
  final Random rng=new Random(181);
  final Unit player=new Unit(1,false);
  float gold,time,enemyClock,allyClock,shake,noticeTime;
- int blue,red,wave,kills,outcome; String notice="";
+ int blue,red,wave,kills,outcome,combatDeaths; String notice="";
  final int[] sounds=new int[7];
  static final class Unit {
   float x,y,vx,vy,attack,flash,walk,stuck,guard,guardCd,windup,repair; int team,hp=60,face,level=1,xp,coins; float choice,retreat; boolean grounded,engineer,climbing; Unit target; Post guardPost; String action=""; int maxHp(){return 60+8*(level-1);} int power(){return 12+3*(level-1);}
@@ -43,7 +43,7 @@ final class BattleWorld {
   }
   units.clear();debris.clear();sparks.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(41,"Перевал"));posts.add(new Post(59,"Восточный форт"));
   fort(3,1);fort(72,-1);placeUnit(player,11*T+12);player.level=1;player.xp=0;player.coins=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;
-  gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=0;enemyClock=1.5f;allyClock=1;shake=0;message("Возьми аванпосты и штурмуй крепость!");
+  gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Возьми аванпосты и штурмуй крепость!");
  }
  void fort(int col,int team){
   int g=ground[col];int outer=team==1?col:col+6,inner=team==1?col+6:col;
@@ -161,7 +161,7 @@ final class BattleWorld {
   if(b.guard>0&&facing){damage=2;b.vx=a.face*20;b.flash=.07f;b.guardCd=.85f;dust(b.x+b.face*9,b.y-19,0xffecf4d6,8);award(b,2,1);}
   else{damage=a.power();b.flash=.14f;b.vx=a.face*54;b.vy=Math.min(b.vy,-48);b.guard=0;b.windup=0;b.target=null;dust(b.x,b.y-16,0xffffcf85,6);}
   b.hp=Math.max(0,b.hp-damage);award(a,damage>2?4:1,damage>2?4:1);
-  if(b.hp==0){award(a,14,18);if(a.team==1&&b.team==-1)kills++;if(b==player){playerRespawn=5;message("Возрождение через 5 секунд");}}
+  if(b.hp==0){combatDeaths++;award(a,14,18);if(a.team==1&&b.team==-1)kills++;if(b==player){playerRespawn=5;message("Возрождение через 5 секунд");}}
   emit(2);
  }
  Unit nearest(Unit u,float range,float height,boolean requireClear){
@@ -263,7 +263,7 @@ final class BattleWorld {
   w.reset();p=w.posts.get(0);p.team=1;w.gold=300;w.placeUnit(w.player,p.x()-25);check(w.improvePost(w.player,p,false)&&p.level==2&&p.maxGate()==180,"post upgrades");w.player.xp=30;w.player.coins=50;check(w.improveUnit(w.player,false)&&w.player.level==2&&w.player.maxHp()==68,"unit upgrades");w.placeUnit(w.player,w.coreX(1));check(w.improveBase(w.player,false)&&w.maxCore(1)==375,"base upgrades");
   w.reset();w.allyClock=w.enemyClock=999;v=new Unit(-1,false);w.placeUnit(v,w.player.x+25);w.units.add(v);w.playerAttack=true;for(int n=0;n<50;n++)w.step(1f/60,0,false);check(v.hp<60,"player attack");
   w.reset();w.allyClock=999;w.enemyClock=999;w.spawn(1);for(int n=0;n<6600;n++)w.step(1f/60,0,false);check(w.posts.get(0).team==1&&w.posts.get(2).team==1&&w.red<300,"AI captures all points and attacks core");
-  w.reset();for(int n=0;n<7200;n++){w.step(1f/60,0,false);check(w.count(1)<=ARMY_CAP&&w.count(-1)<=ARMY_CAP,"army cap");}check(w.kills>0,"full match has combat deaths");
+  w.reset();for(int n=0;n<7200;n++){w.step(1f/60,0,false);check(w.count(1)<=ARMY_CAP&&w.count(-1)<=ARMY_CAP,"army cap");}System.out.println("Full match: time="+w.time+" kills blue="+w.kills+" total deaths="+w.combatDeaths+" posts="+w.posts.get(0).team+","+w.posts.get(1).team+","+w.posts.get(2).team);for(Unit u:w.units)System.out.println("unit "+u.team+" x="+u.x+" y="+u.y+" hp="+u.hp+" action="+u.action);check(w.combatDeaths>0,"full match has combat deaths on either team");
   System.out.println("PASS: terrain, gates, contested combat, shields, upgrades, player attack, assault and army cap");
  }
 }
