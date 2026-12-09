@@ -200,8 +200,8 @@ final class BattleWorld {
   for(int k=1;k<5;k++){float t=k/5f;if(at(col(a.x+(b.x-a.x)*t),row(a.y-14+(b.y-a.y)*t))!=0)return false;}return true;
  }
  void hitGate(Post p,int damage){if(p.gate<=0)return;p.gate=Math.max(0,p.gate-damage);p.repairClock=2;emit(2);dust(p.x(),postY(p)-22,0xffd3ae77,5);if(p.gate==0){emit(3);shake=4;dust(p.x(),postY(p)-24,0xffa8784c,18);}}
- boolean inside(Post p,Unit u){return u.hp>0&&Math.abs(u.x-p.x())<49&&u.y>=roofY(p)-38&&u.y<=postY(p)+35;}
- boolean atFlag(Post p,Unit u){return inside(p,u)&&Math.abs(u.x-p.x())<28&&Math.abs(u.y-postY(p))<34;}
+ boolean inside(Post p,Unit u){return u.hp>0&&Math.abs(u.x-p.x())<49&&u.y>=roofY(p)-38&&u.y<=Math.max(postY(p)+35,floor(p.x())+6);}
+ boolean atFlag(Post p,Unit u){return inside(p,u)&&Math.abs(u.x-p.x())<28&&(Math.abs(u.y-postY(p))<34||Math.abs(u.y-floor(p.x()))<34);}
  void capture(float dt){
   for(Post p:posts){p.repairClock=Math.max(0,p.repairClock-dt);int a=0,b=0;
    for(Unit u:units)if(inside(p,u)){if(u.team==1)a++;else b++;}
@@ -234,8 +234,8 @@ final class BattleWorld {
    if(melee&&a.hp>0){parries++;a.stun=PARRY_STUN;a.vx=-direction*PARRY_PUSH;a.vy=Math.min(a.vy,-45);a.windup=0;a.target=null;a.guard=0;a.dash=0;a.slamming=false;a.charging=false;a.charge=0;a.slashFlash=0;a.flash=0;a.attack=Math.max(a.attack,PARRY_STUN);a.action="Оглушён";b.riposte=.95f;b.attack=0;shake=Math.max(shake,2);}
   }
   else{damage=strength;if(b.stun>0&&melee){damage=(int)Math.ceil(strength*1.5f);counterHits++;}b.flash=.14f;b.vx=direction*54;b.vy=Math.min(b.vy,-48);b.guard=0;b.windup=0;b.target=null;b.charging=false;b.charge=0;b.dash=0;b.slamming=false;b.chargedShot=false;dust(b.x,b.y-16,0xffffcf85,6);}
-  b.hp=Math.max(0,b.hp-damage);award(a,damage>2?4:1,damage>2?4:1);
-  if(b.hp==0){combatDeaths++;award(a,14,18);if(a.team==1&&b.team==-1)kills++;if(b==player){playerRespawn=5;message("Возрождение через 5 секунд");}}
+  b.hp=Math.max(0,b.hp-damage);if(a.team!=b.team)award(a,damage>2?4:1,damage>2?4:1);
+  if(b.hp==0){combatDeaths++;if(a.team!=b.team)award(a,14,18);if(a.team==1&&b.team==-1)kills++;if(b==player){playerRespawn=5;message("Возрождение через 5 секунд");}}
   emit(2);
  }
  Unit nearest(Unit u,float range,float height,boolean requireClear){
@@ -249,7 +249,7 @@ final class BattleWorld {
  boolean beginDash(Unit u){if(u.hp<=0||u.archer||u.stun>0||u.skillCd>0||u.attack>0||u.guard>0||u.windup>0)return false;u.charging=false;u.charge=0;u.dash=DASH_TIME;u.dashDir=u.face;u.dashVictims.clear();u.skillCd=SKILL_CD;u.skillFlash=.35f;u.attack=1.2f;u.action="Рывок";return true;}
  void dashContact(Unit u,Unit v){if(v==u||v.team==u.team||v.hp<=0||u.stun>0||u.dashVictims.contains(v)||Math.abs(v.x-u.x)>29||Math.abs(v.y-u.y)>35||(v.x-u.x)*u.dashDir<-5||!clearStrike(u,v))return;u.dashVictims.add(v);hurt(u,v,u.power()*2,u.x,u.dashDir,true);chargedHits++;}
  boolean dashStep(Unit u,float dt){if(u.dash<=0)return false;u.dash=Math.max(0,u.dash-dt);u.face=u.dashDir;u.vx=u.dashDir*DASH_SPEED;u.action="Рывок";move(u,dt);for(Unit v:units)dashContact(u,v);if(u.team==-1)dashContact(u,player);if(u.stun>0)return true;if(Math.abs(u.vx)<1){swingAtWorld(u);u.dash=0;}if(u.dash<=0){u.vx=0;u.slashFlash=.18f;}return true;}
- boolean strikeFrontBlock(Unit u){for(int distance=BODY_W+2;distance<=34;distance+=3){int i=col(u.x+u.face*distance);int[] rows={row(u.y-13),row(u.y-BODY_H+3),row(u.y+3)};for(int j:rows){if(at(i,j)==STONE)return true;if(at(i,j)==WOOD||diggable(i,j)){damage(i,j,16);excavations++;return true;}}}return false;}
+ boolean strikeFrontBlock(Unit u){for(int distance=BODY_W+2;distance<=34;distance+=3){int i=col(u.x+u.face*distance);int[] rows={row(u.y-13),row(u.y-BODY_H+3),row(u.y+3)};for(int j:rows){if(at(i,j)==STONE)continue;if(at(i,j)==WOOD||diggable(i,j)){damage(i,j,16);excavations++;return true;}}}return false;}
  boolean digAhead(Unit u){int i=col(u.x+u.face*(BODY_W+6));int[] rows={row(u.y-13),row(u.y-BODY_H+2),row(u.y+3)};for(int j:rows)if(diggable(i,j)){damage(i,j,16);excavations++;return true;}return false;}
  void swingAtWorld(Unit u){
   for(Post p:posts)if(gateBlocks(p,u.team)&&Math.abs(p.x()-u.x)<34&&Math.abs(u.y-postY(p))<60&&(p.x()-u.x)*u.face>=-3){hitGate(p,18+3*(u.level-1));award(u,2,2);return;}
@@ -268,7 +268,7 @@ final class BattleWorld {
  }
  boolean scramble(Unit u,int dir,float dt){
   if(dir==0)return false;
-  for(Post p:posts)if(gateBlocks(p,u.team)&&Math.abs(p.x()-u.x)<BODY_W+10)return false;
+  for(Post p:posts)if(gateBlocks(p,u.team)&&gateOverlap(p,u.x+dir*3,u.y))return false;
   float edge=u.x+dir*(BODY_W+3);
   int i=col(edge);boolean wall=false;
   for(int j=row(u.y-2);j>=row(u.y-BODY_H+3);j--)if(at(i,j)==EARTH||at(i,j)==STONE&&j>=originalGround[Math.max(0,Math.min(N-1,i))])wall=true;
@@ -289,7 +289,7 @@ final class BattleWorld {
  }
  boolean arrowSolid(float x,float y,int team){
   if(x<0||x>=WIDTH||y<0||y>=HEIGHT||at(col(x),row(y))!=0)return true;
-  for(Post p:posts){if(gateBlocks(p,team)&&Math.abs(x-p.x())<5&&y>=postY(p)-57&&y<=postY(p))return true;if(p.team!=team&&(panelAt(p,x,y)>=0||p.level==3&&Math.abs(Math.abs(x-p.x())-43)<4&&y>=roofY(p)-24&&y<=roofY(p)))return true;if(Math.abs(x-p.x())<49)for(int k=0;k<p.level;k++)if(floorIntact(p,k,x)&&Math.abs(y-(postY(p)-68-54*k))<1.5f)return true;}
+  for(Post p:posts){if(gateBlocks(p,team)&&Math.abs(x-p.x())<5&&y>=postY(p)-57&&y<=postY(p))return true;if(p.team!=team&&panelAt(p,x,y)>=0)return true;if(Math.abs(x-p.x())<49)for(int k=0;k<p.level;k++)if(floorIntact(p,k,x)&&Math.abs(y-(postY(p)-68-54*k))<1.5f)return true;}
   return false;
  }
  float[] trajectory(Unit u,Unit v){
@@ -437,7 +437,7 @@ final class BattleWorld {
  }
  void aiBomb(Unit u){
   if(u.bombs==0&&u.bombCd<=0&&shopNear(u)&&funds(u.team)>=55&&u.role!=HOLD)buyBomb(u);
-  if(u.bombs<=0||u.bombCd>0||u.windup>0||u.charging)return;
+  if(u.bombs<=0||u.bombCd>0||u.windup>0||u.charging||u.guard>0)return;
   Post p=objective(u.team);if(p==null||!gateBlocks(p,u.team)||Math.abs(u.y-postY(p))>35)return;float dist=Math.abs(p.x()-u.x);
   if(dist<65||dist>140)return;for(Unit v:units)if(v!=u&&v.team==u.team&&v.hp>0&&Math.abs(v.x-p.x())<48)return;
   if(u.team==1&&player.hp>0&&Math.abs(player.x-p.x())<48)return;u.face=p.x()>u.x?1:-1;throwBomb(u);
@@ -555,7 +555,9 @@ final class BattleWorld {
   w.reset();p=w.posts.get(0);p.team=1;p.gate=0;w.placeUnit(w.player,p.x());w.player.hp=20;for(int n=0;n<180;n++)w.healAtPost(w.player,1f/60);check(w.player.hp>=28&&w.player.hp<60,"friendly fort heals gradually");Unit patient=new Unit(1,false);patient.archer=true;w.placeUnit(patient,p.x()-110);patient.hp=12;check(w.retreatForHeal(patient,1f/60)&&patient.healPost==p,"wounded archer seeks healing post");p.team=-1;check(!w.retreatForHeal(patient,1f/60),"lost post no longer heals");
   w.reset();float money=w.gold;check(w.buyBomb(w.player)&&w.gold==money-BOMB_COST&&w.player.bombs==1,"purchase deducts gold");check(w.throwBomb(w.player)&&w.player.bombs==0&&w.bombs.size()==1,"knight can throw");for(int n=0;n<100;n++)w.updateBombs(1f/60);check(w.bombsUsed==1,"bomb detonates after flight");w.reset();w.changeClass();check(w.buyBomb(w.player)&&w.throwBomb(w.player),"archer can buy and throw");
   w.reset();p=w.posts.get(0);Bomb bmb=new Bomb(w.player);bmb.x=p.x();bmb.y=w.postY(p)-12;int before=w.brokenStone;w.explode(bmb);check(w.brokenStone-before>0&&w.brokenStone-before<=2,"bomb removes at most two stone blocks");check(w.brokenEarth>0&&p.gate<GATE_MAX,"blast craters earth and damages gate");
-  w.reset();int ci=30,cj=w.ground[ci]-1;w.put(ci,cj,WOOD,1);bmb=new Bomb(w.player);bmb.x=ci*T+12-47;bmb.y=cj*T+12;w.explode(bmb);check(w.at(ci,cj)==WOOD&&!w.fires.isEmpty(),"outer blast ignites surviving wood");for(int n=0;n<200;n++)w.updateBombs(1f/60);check(w.at(ci,cj)==0,"fire consumes damaged wood");
+  w.reset();int ci=30,cj=w.ground[ci]-1;w.put(ci,cj+1,STONE,1);w.put(ci,cj,WOOD,1);bmb=new Bomb(w.player);bmb.x=ci*T+12-47;bmb.y=cj*T+12;w.explode(bmb);check(w.at(ci,cj)==WOOD&&!w.fires.isEmpty(),"outer blast ignites surviving wood");for(int n=0;n<200;n++)w.updateBombs(1f/60);check(w.at(ci,cj)==0,"fire consumes damaged wood");
+  w.reset();p=w.posts.get(0);p.team=1;p.gate=0;float h=w.roofY(p);check(w.platformContact(p.x(),h-1,h+1,1)==h,"stone platform supports unit");w.breakStone(new StoneCell(p,9,2,p.x(),h,0));check(w.platformContact(p.x(),h-1,h+1,1)==Float.POSITIVE_INFINITY,"destroyed block creates actual platform hole");
+  w.reset();test=w.player;w.placeUnit(test,30*T+12);int fi=w.col(test.x+20),fj=w.row(test.y-13);w.put(fi,fj,WOOD,-1);test.face=1;w.swingAtWorld(test);check(w.hp[fi][fj]==32,"normal sword damages block ahead");
   System.out.println("PASS: block destruction, stone-only bombs, fire, both-class purchases, fort healing, AI retreat and previous regressions");
  }
 }
