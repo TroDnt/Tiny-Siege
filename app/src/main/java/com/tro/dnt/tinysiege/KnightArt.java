@@ -71,7 +71,8 @@ final class KnightArt {
   else if(!u.archer&&u.guard>0)index=3;
   else if(u.flash>0)index=6;
   else if(u.archer){if(u.windup>0)index=u.windup>.18f?3:4;else if(u.shootFlash>0)index=5;else if(walking)index=1+((int)(u.walk/13)&1);}
-  else if(u.windup>0)index=4;
+  else if(u.dash>0)index=5;
+  else if(u.charging||u.windup>0)index=4;
   else if(u.slashFlash>0)index=5;
   else if(u.repair>0)index=4;
   else if(walking)index=1+((int)(u.walk/13)&1);
