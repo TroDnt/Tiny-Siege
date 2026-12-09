@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
  static final class Game extends View {
   final BattleWorld world=new BattleWorld(); final SiegeAudio audio; final Paint p=new Paint();final SparseIntArray held=new SparseIntArray();
   final RectF[] buttons=new RectF[9]; final Typeface font=Typeface.create("sans-serif-condensed",Typeface.BOLD);
-  Bitmap bitmap;Canvas c;int W=640,H=360,mode=0;boolean portrait,paused;
+  Bitmap bitmap;Canvas c;int W=640,H=360;boolean portrait,paused;
   float camX,camY,zoom=1,scale=1,ox,oy,top=52,bottom,acc,shakeX;long last;int lastTile=-1;
   Game(Activity a){super(a);audio=new SiegeAudio(a);for(int i=0;i<9;i++)buttons[i]=new RectF();setFocusable(true);}
   void resumeGame(){paused=false;last=0;audio.resume();invalidate();}
@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
   float clamp(float n,float a,float b){return Math.max(a,Math.min(b,n));}
   void camera(float amount){float vw=W/zoom,vh=(bottom-top)/zoom;float aimX=clamp(world.player.x-vw*.48f,0,Math.max(0,WIDTH-vw));
    float aimY=world.player.y-vh*.77f;aimY=Math.max(-140,Math.min(HEIGHT-vh,aimY));camX+=(aimX-camX)*amount;camY+=(aimY-camY)*amount;}
-  void reset(){world.reset();mode=0;held.clear();acc=0;camera(1);}
+  void reset(){world.reset();held.clear();acc=0;camera(1);}
   void rect(float x,float y,float w,float h,int color){if(w<=0||h<=0)return;p.setColor(color);c.drawRect((int)Math.floor(x),(int)Math.floor(y),(int)Math.ceil(x+w),(int)Math.ceil(y+h),p);}
   void text(String s,float x,float y,int size,int color){p.setTypeface(font);p.setTextSize(size);p.setColor(color);p.setAntiAlias(true);c.drawText(s,x,y,p);p.setAntiAlias(false);}
   void centered(String s,float x,float y,int size,int color){p.setTypeface(font);p.setTextSize(size);text(s,x-p.measureText(s)/2,y,size,color);}
@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
    rect(x-17,y-5,34,5,0xff414957);rect(x-12,y-9,24,4,0xffa8a29a);float bob=(float)Math.sin(world.time*3)*2;
    polygon(co,x,y-39+bob,x+12,y-25+bob,x+9,y-12+bob,x-9,y-12+bob,x-12,y-25+bob);
    polygon(0xffe1f5e2,x,y-37+bob,x-8,y-25+bob,x-4,y-15+bob,x+2,y-26+bob);
-   flag(x,y-166,team);
+   flag(x,y-166,team);int level=team==1?world.blueLevel:world.redLevel;if(level>1){for(int k=0;k<level;k++)rect(x-12+k*9,y-100,6,4,0xffd7b86c);}
   }
   void outpost(Post o){float x=o.x(),y=world.postY(o);int co=teamColor(o.team);
    // Masonry is scenic here; only the central gate is a physical obstruction.
@@ -104,14 +104,14 @@ public class MainActivity extends Activity {
    rect(x-16,y-49,32,49,0xff242f32);rect(x-10,y-57,20,9,0xff242f32);rect(x-15,y-61,30,5,0xff929488);
    if(o.gate>0){boolean friendlyNear=o.team==1&&Math.abs(world.player.x-x)<55;for(Unit u:world.units)if(u.team==o.team&&Math.abs(u.x-x)<45)friendlyNear=true;
     float h=friendlyNear?16:57;rect(x-5,y-57,10,h,0xff785332);rect(x-4,y-57,2,h,0xffb28b58);rect(x+2,y-57,2,h,0xffb28b58);for(int k=0;k<h;k+=13)rect(x-7,y-57+k,14,3,0xff3e4546);
-    if(o.gate<GATE_MAX){rect(x-3,y-43,3,10,0xff3d3330);}
+    if(o.level>=2){rect(x-7,y-43,14,4,0xffa8b0a5);rect(x-7,y-18,14,4,0xffa8b0a5);}if(o.gate<o.maxGate()){rect(x-3,y-43,3,10,0xff3d3330);}
    }else{rect(x-7,y-6,7,6,0xff88613e);rect(x+4,y-3,7,3,0xff88613e);}
    for(int side:new int[]{-1,1}){float lx=x+side*39;rect(lx-5,y-89,2,89,0xff6c4b31);rect(lx+3,y-89,2,89,0xffa0784b);for(int j=0;j<9;j++)rect(lx-5,y-87+j*10,10,2,0xffc09661);}
    rect(x-12,y-77,24,16,co);rect(x-2,y-75,4,10,0xffe9d5a5);rect(x-6,y-72,12,3,0xffe9d5a5);
    flag(x+23,y-146,o.team);
-   if(o.gate<GATE_MAX){rect(x-25,y-114,50,4,0xff27363b);rect(x-25,y-114,50*o.gate/GATE_MAX,4,0xffd2a66a);}
+   if(o.gate<o.maxGate()){rect(x-25,y-114,50,4,0xff27363b);rect(x-25,y-114,50*o.gate/o.maxGate(),4,0xffd2a66a);}
    if(o.capturing!=0){rect(x-30,y-123,60,5,0xff293438);rect(x-30,y-123,60*o.progress,5,teamColor(o.capturing));}
-   centered(o.name,x,y-153,12,0xffe5e1d0);
+   if(o.level>1){for(int i=0;i<o.level;i++)rect(x-12+i*9,y-101,6,3,0xffdfbf73);}centered(o.name+" • ур. "+o.level,x,y-153,11,0xffe5e1d0);
   }
   void unit(Unit u){float x=u.x,y=u.y;boolean moving=Math.abs(u.vx)>4||u.climbing,attack=u.attack>.31f;
    int dir=u.face,coat=u.engineer?0xffc39a52:teamColor(u.team),trim=u.engineer?0xffe7c47a:u.team==1?0xffa1cdeb:0xffec9c7b;
@@ -137,8 +137,8 @@ public class MainActivity extends Activity {
     rect(sh-1,sy+4,2,8,0xffead6a0);rect(sh-4,sy+7,8,2,0xffead6a0);
     if(u.guard>0&&u.flash>0){rect(sh+7,sy-1,3,3,0xffffebae);rect(sh+11,sy+4,3,2,0xffffebae);}
    }
-   if(u.flash>0&&u.guard<=0)rect(-8,-21,16,2,0xfff3d7ab);
-   c.restore();if(!u.engineer&&u.hp<65){rect(x-10,y-42,20,3,0xff33434b);rect(x-10,y-42,20*Math.max(0,u.hp)/65f,3,u.team==1?0xff8ed1b0:0xffe89a75);}
+   if(u.flash>0&&u.guard<=0)rect(-8,-21,16,2,0xfff3d7ab);if(u.level>1){rect(-6,-34,12,2,0xffe3bc65);if(u.level==3)rect(-3,-37,6,3,0xfff3d99c);}
+   c.restore();if(u.hp<u.maxHp()){rect(x-10,y-42,20,3,0xff33434b);rect(x-10,y-42,20*Math.max(0,u.hp)/u.maxHp(),3,u.team==1?0xff8ed1b0:0xffe89a75);}if(u.level>1){text("★"+u.level,x+12,y-34,9,0xffffda86);}
   }
   void scene(){sky();c.save();c.clipRect(0,top,W,bottom);c.translate(shakeX,top);c.scale(zoom,zoom);c.translate(-camX,-camY);
    rect(0,HEIGHT,WIDTH,500,0xff4f4035);
@@ -148,37 +148,40 @@ public class MainActivity extends Activity {
    core(1);core(-1);for(Post o:world.posts)outpost(o);for(Unit u:world.units)if(u.x>=camX-40&&u.x<=camX+W/zoom+40)unit(u);
    for(Debris d:world.debris){c.save();c.translate(d.x,d.y);c.rotate(d.angle);rect(-10,-10,20,20,d.type==WOOD?0xffa46b3c:0xff929ba2);rect(-9,-9,18,3,0xffd2c2ac);c.restore();}
    for(Spark s:world.sparks)rect(s.x,s.y,3,3,s.color);
-   unit(world.player);float x=world.player.x,y=world.player.y;polygon(0xffffd981,x-5,y-46,x+5,y-46,x,y-40);
+   if(world.player.hp>0){unit(world.player);float x=world.player.x,y=world.player.y;polygon(0xffffd981,x-5,y-49,x+5,y-49,x,y-43);}
    c.restore();
   }
   void button(int i,String s,boolean on){RectF b=buttons[i];rect(b.left,b.top,b.width(),b.height(),0xff15212a);rect(b.left+1,b.top+1,b.width()-2,b.height()-3,on?0xff9f7540:0xff344d5b);rect(b.left+2,b.top+2,b.width()-4,2,on?0xffe6c17b:0xff6d8992);int fs=i>=7?10:14;p.setTypeface(font);p.setTextSize(fs);while(fs>9&&p.measureText(s)>b.width()-6)p.setTextSize(--fs);centered(s,b.centerX(),b.centerY()+fs*.33f,fs,0xfff1e5c9);}
   void hud(){rect(0,0,W,top,0xff203342);rect(0,top-2,W,2,0xff7b9a96);
-   text("TINY SIEGE",8,19,14,0xfff1e3c5);text("Золото "+(int)world.gold,portrait?111:140,19,13,0xffffd382);button(7,"Заново",false);button(8,audio.muted?"Звук -":"Звук +",!audio.muted);
-   float bw=(W-25)/2f;text("Синие "+Math.max(0,world.blue),8,36,11,0xffa6d7fa);text("Красные "+Math.max(0,world.red),W/2f+4,36,11,0xffffb3a5);rect(8,40,bw,6,0xff14242e);rect(8,40,bw*Math.max(0,world.blue)/300f,6,0xff4a9fdb);rect(W/2f+4,40,bw,6,0xff14242e);rect(W/2f+4,40,bw*Math.max(0,world.red)/300f,6,0xffd96956);
+   text("TINY SIEGE",8,19,14,0xfff1e3c5);text("Казна "+(int)world.gold,portrait?111:140,19,13,0xffffd382);button(7,"Заново",false);button(8,audio.muted?"Звук -":"Звук +",!audio.muted);
+   float bw=(W-25)/2f;text("Синие "+Math.max(0,world.blue)+" • ур."+world.blueLevel,8,36,11,0xffa6d7fa);text("Красные "+Math.max(0,world.red)+" • ур."+world.redLevel,W/2f+4,36,11,0xffffb3a5);rect(8,40,bw,6,0xff14242e);rect(8,40,bw*Math.max(0,world.blue)/world.maxCore(1),6,0xff4a9fdb);rect(W/2f+4,40,bw,6,0xff14242e);rect(W/2f+4,40,bw*Math.max(0,world.red)/world.maxCore(-1),6,0xffd96956);
    rect(0,bottom,W,H-bottom,0xff20303c);float mx=8,my=bottom+5,mw=W-16;rect(mx,my,mw,13,0xff111f2a);
    for(int i=0;i<N;i++){float sx=mx+mw*i/N,hh=3+(20-world.ground[i])*1.1f;rect(sx,my+13-hh,mw/N+1,hh,0xff62785c);}
    rect(mx+mw*world.coreX(1)/WIDTH,my,5,9,0xff5cb0ee);rect(mx+mw*world.coreX(-1)/WIDTH,my,5,9,0xffe27765);for(Unit u:world.units)rect(mx+mw*u.x/WIDTH,my+3,2,4,u.team==1?0xffa0cfff:0xffff9a86);rect(mx+mw*world.player.x/WIDTH,my,3,12,0xffffd071);
    for(Post o:world.posts){float px=mx+mw*o.x()/WIDTH;rect(px-2,my,5,11,teamColor(o.team));}
    int owned=0;for(Post o:world.posts)if(o.team==1)owned++;
-   String status="Форты "+owned+"/"+world.posts.size()+" • Побеждено "+world.kills+" • Волна "+world.wave;text(status,8,bottom+31,11,0xffe0e6db);
-   if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+16,12,0xffffd987);
+   String status="Форты "+owned+"/"+world.posts.size()+" • "+world.count(1)+":"+world.count(-1)+" бойцов • "+world.kills+" побед";text(status,8,bottom+31,11,0xffe0e6db);
+   String personal="HP "+world.player.hp+"/"+world.player.maxHp()+"  •  Опыт "+world.player.xp+"  •  Личное золото "+world.player.coins+"  •  Ур. "+world.player.level;
+   rect(0,top,W,20,0xb020303c);text(personal,8,top+14,11,0xfff3d9a1);
+   if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+34,12,0xffffd987);
    else if(!portrait&&world.noticeTime>0)text(world.notice,Math.max(W*.51f,265),bottom+31,11,0xffffd987);
-   button(0,"◀",down(1));button(1,"▶",down(2));button(2,"Прыжок",down(3));button(3,"Дерево "+WOOD_COST,mode==WOOD);button(4,"Камень "+STONE_COST,mode==STONE);button(5,"Ломать",mode==0);button(6,"Солдат 25",false);
+   button(0,"◀",down(1));button(1,"▶",down(2));button(2,"Прыжок",down(3));button(3,"Меч",down(4));button(4,"Щит",down(5));button(5,"Форт ↑",false);button(6,"Боец ↑",false);
+   if(world.player.hp<=0&&world.outcome==0){float cy=(top+bottom)/2;rect(W/2f-105,cy-25,210,50,0xdd22333d);centered("Возрождение "+Math.max(0,(int)Math.ceil(world.playerRespawn))+" с",W/2f,cy+5,16,0xfff3d7a0);}
    if(world.outcome!=0){float yy=(bottom+top)/2-60;rect(0,top,W,bottom-top,0x8a13202c);rect(W/2f-145,yy,290,120,0xff253b49);centered(world.outcome==1?"ПОБЕДА!":"КРЕПОСТЬ ПАЛА",W/2f,yy+36,22,0xffffd480);centered("Побеждено врагов: "+world.kills,W/2f,yy+62,14,0xffe4eadf);centered("Коснись экрана для новой битвы",W/2f,yy+93,12,0xffe4eadf);}
   }
   protected void onDraw(Canvas out){if(bitmap==null||paused)return;long now=System.nanoTime();float dt=last==0?0:Math.min(.10f,(now-last)/1e9f);last=now;acc+=dt;
+   world.playerAttack=down(4);world.playerGuard=down(5);
    while(acc>=1f/60){world.step(1f/60,(down(2)?1:0)-(down(1)?1:0),down(3));acc-=1f/60;}
    for(int i=0;i<world.sounds.length;i++)if(world.sounds[i]!=0){audio.play(i);world.sounds[i]=0;}
    camera(Math.min(1,dt*9));shakeX=(float)Math.sin(now*.000000073)*world.shake;scene();hud();
    scale=Math.min(getWidth()/(float)W,getHeight()/(float)H);ox=(getWidth()-W*scale)/2;oy=(getHeight()-H*scale)/2;out.drawColor(0xff13202a);p.setFilterBitmap(false);out.drawBitmap(bitmap,null,new RectF(ox,oy,ox+W*scale,oy+H*scale),p);postInvalidateOnAnimation();
   }
-  void editAt(float a,float b){if(b<top||b>=bottom)return;float x=camX+(a-shakeX)/zoom,y=camY+(b-top)/zoom;int key=world.col(x)*R+world.row(y);if(key!=lastTile){world.edit(x,y,mode);lastTile=key;}}
   public boolean onTouchEvent(MotionEvent e){int action=e.getActionMasked(),idx=e.getActionIndex(),id=e.getPointerId(idx);if(action==MotionEvent.ACTION_CANCEL){held.clear();lastTile=-1;return true;}
    if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP){held.delete(id);lastTile=-1;return true;}
-   if(action==MotionEvent.ACTION_MOVE){for(int i=0;i<e.getPointerCount();i++)if(held.get(e.getPointerId(i))==4)editAt((e.getX(i)-ox)/scale,(e.getY(i)-oy)/scale);return true;}
+   if(action==MotionEvent.ACTION_MOVE)return true;
    if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){float a=(e.getX(idx)-ox)/scale,b=(e.getY(idx)-oy)/scale;if(world.outcome!=0){reset();return true;}
-    for(int i=0;i<9;i++)if(buttons[i].contains(a,b)){if(i<3)held.put(id,i+1);else if(i<=5){mode=i==5?0:i-2;audio.play(0);}else if(i==6)world.hire();else if(i==7)reset();else audio.toggle();return true;}
-    if(b>=top&&b<bottom){held.put(id,4);lastTile=-1;editAt(a,b);}return true;
+    for(int i=0;i<9;i++)if(buttons[i].contains(a,b)){if(i<5)held.put(id,i+1);else if(i==5)world.improveNearby();else if(i==6)world.improveUnit(world.player,true);else if(i==7)reset();else audio.toggle();return true;}
+    if(b>=top+20&&b<bottom){float x=camX+(a-shakeX)/zoom;world.player.face=x>=world.player.x?1:-1;world.attackPlayer();}return true;
    }return true;
   }
  }
