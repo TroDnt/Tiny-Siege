@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
    rect(mx+mw*world.coreX(1)/WIDTH,my,5,9,0xff5cb0ee);rect(mx+mw*world.coreX(-1)/WIDTH,my,5,9,0xffe27765);for(Unit u:world.units)rect(mx+mw*u.x/WIDTH,my+(u.archer?0:4),2,4,u.team==1?0xffa0cfff:0xffff9a86);rect(mx+mw*world.player.x/WIDTH,my,3,12,0xffffd071);
    for(Post o:world.posts){float px=mx+mw*o.x()/WIDTH;rect(px-2,my,5,11,teamColor(o.team));}
    int owned=0;for(Post o:world.posts)if(o.team==1)owned++;
-   String status="Форты "+owned+"/"+world.posts.size()+" • "+world.count(1)+":"+world.count(-1)+" • "+world.kills+" побед";text(status,8,bottom+31,11,0xffe0e6db);
+   String status="Форты "+owned+"/"+world.posts.size()+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+31,11,0xffe0e6db);
    String personal="HP "+world.player.hp+"/"+world.player.maxHp()+"  •  Опыт "+world.player.xp+"  •  Личное золото "+world.player.coins+"  •  Ур. "+world.player.level;
    rect(0,top,W,20,0xb020303c);text(personal,8,top+14,11,0xfff3d9a1);
    if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+34,12,0xffffd987);
