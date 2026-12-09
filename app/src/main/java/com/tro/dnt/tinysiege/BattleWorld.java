@@ -90,7 +90,7 @@ final class BattleWorld {
  float segmentX(Post p,int seg){return p.x()-40+seg*20;}
  boolean floorIntact(Post p,int k,float x){int seg=segment(p,x);return seg>=0&&seg<5&&p.floors[k][seg];}
  boolean gateBlocks(Post p,int team){return p.gate>0&&p.team!=team;}
- boolean gateOverlap(Post p,float x,float y){float g=postY(p);return x+BODY_W>p.x()-5&&x-BODY_W<p.x()+5&&y>0&&y-BODY_H<g;}
+ boolean gateOverlap(Post p,float x,float y){float g=postY(p);return x+BODY_W>p.x()-5&&x-BODY_W<p.x()+5&&y>0&&y-BODY_H<HEIGHT;}
  boolean blocked(float x,float y){return blocked(x,y,1);}
  boolean blocked(float x,float y,int team){
   for(Post p:posts)if(gateBlocks(p,team)&&gateOverlap(p,x,y))return true;
@@ -249,10 +249,10 @@ final class BattleWorld {
  boolean beginDash(Unit u){if(u.hp<=0||u.archer||u.stun>0||u.skillCd>0||u.attack>0||u.guard>0||u.windup>0)return false;u.charging=false;u.charge=0;u.dash=DASH_TIME;u.dashDir=u.face;u.dashVictims.clear();u.skillCd=SKILL_CD;u.skillFlash=.35f;u.attack=1.2f;u.action="Рывок";return true;}
  void dashContact(Unit u,Unit v){if(v==u||v.team==u.team||v.hp<=0||u.stun>0||u.dashVictims.contains(v)||Math.abs(v.x-u.x)>29||Math.abs(v.y-u.y)>35||(v.x-u.x)*u.dashDir<-5||!clearStrike(u,v))return;u.dashVictims.add(v);hurt(u,v,u.power()*2,u.x,u.dashDir,true);chargedHits++;}
  boolean dashStep(Unit u,float dt){if(u.dash<=0)return false;u.dash=Math.max(0,u.dash-dt);u.face=u.dashDir;u.vx=u.dashDir*DASH_SPEED;u.action="Рывок";move(u,dt);for(Unit v:units)dashContact(u,v);if(u.team==-1)dashContact(u,player);if(u.stun>0)return true;if(Math.abs(u.vx)<1){swingAtWorld(u);u.dash=0;}if(u.dash<=0){u.vx=0;u.slashFlash=.18f;}return true;}
- boolean strikeFrontBlock(Unit u){for(float distance=BODY_W+2;distance<=34;distance+=3){int i=col(u.x+u.face*distance);int[] rows={row(u.y-13),row(u.y-BODY_H+3),row(u.y+3)};for(int j:rows){if(at(i,j)==STONE)continue;if(at(i,j)==WOOD||diggable(i,j)){damage(i,j,16);excavations++;return true;}}}return false;}
+ boolean strikeFrontBlock(Unit u){int[] rows={row(u.y-13),row(u.y-BODY_H+3),row(u.y+3)};for(int j:rows)for(float distance=BODY_W+2;distance<=34;distance+=3){int i=col(u.x+u.face*distance);if(i==col(u.x))continue;if(at(i,j)==STONE)break;if(at(i,j)==WOOD||diggable(i,j)){damage(i,j,16);excavations++;return true;}}return false;}
  boolean digAhead(Unit u){int i=col(u.x+u.face*(BODY_W+6));int[] rows={row(u.y-13),row(u.y-BODY_H+2),row(u.y+3)};for(int j:rows)if(diggable(i,j)){damage(i,j,16);excavations++;return true;}return false;}
  void swingAtWorld(Unit u){
-  for(Post p:posts)if(gateBlocks(p,u.team)&&Math.abs(p.x()-u.x)<34&&Math.abs(u.y-postY(p))<60&&(p.x()-u.x)*u.face>=-3){hitGate(p,18+3*(u.level-1));award(u,2,2);return;}
+  for(Post p:posts)if(gateBlocks(p,u.team)&&Math.abs(p.x()-u.x)<34&&(Math.abs(u.y-postY(p))<60||Math.abs(u.y-floor(p.x()))<60)&&(p.x()-u.x)*u.face>=-3){hitGate(p,18+3*(u.level-1));award(u,2,2);return;}
   if(Math.abs(coreX(-u.team)-u.x)<32&&Math.abs(coreY(-u.team)-u.y)<34){if(u.team==1)red-=u.power();else blue-=u.power();award(u,3,3);emit(2);shake=2;return;}
   if(strikeFrontBlock(u))return;strikePanel(u);
  }
@@ -436,9 +436,9 @@ final class BattleWorld {
   walkToward(u,p.x(),95,dt);u.action="Отход на лечение";return true;
  }
  void aiBomb(Unit u){
-  if(u.bombs==0&&u.bombCd<=0&&shopNear(u)&&funds(u.team)>=55&&u.role!=HOLD)buyBomb(u);
+  if(u.bombs==0&&u.bombCd<=0&&shopNear(u)&&funds(u.team)>=75&&u.role!=HOLD)buyBomb(u);
   if(u.bombs<=0||u.bombCd>0||u.windup>0||u.charging||u.guard>0)return;
-  Post p=objective(u.team);if(p==null||!gateBlocks(p,u.team)||Math.abs(u.y-postY(p))>35)return;float dist=Math.abs(p.x()-u.x);
+  Post p=objective(u.team);if(p==null||p.team==0||!gateBlocks(p,u.team)||Math.abs(u.y-postY(p))>35)return;float dist=Math.abs(p.x()-u.x);
   if(dist<65||dist>140)return;for(Unit v:units)if(v!=u&&v.team==u.team&&v.hp>0&&Math.abs(v.x-p.x())<48)return;
   if(u.team==1&&player.hp>0&&Math.abs(player.x-p.x())<48)return;u.face=p.x()>u.x?1:-1;throwBomb(u);
  }
@@ -476,7 +476,7 @@ final class BattleWorld {
    if(u.team==-1&&inside(obj,player)&&player.y<postY(obj)-45)roofEnemy=true;
    if(roofEnemy&&u.y>roofY(obj)+3){float ladder=obj.x()-u.team*39;if(Math.abs(u.x-ladder)<6&&climb(u,obj,dt)){u.action="Штурм стены";return;}walkToward(u,ladder,80,dt);return;}
   }
-  if(obj!=null&&gateBlocks(obj,u.team)&&Math.abs(obj.x()-u.x)<32&&Math.abs(u.y-postY(obj))<60){
+  if(obj!=null&&gateBlocks(obj,u.team)&&Math.abs(obj.x()-u.x)<32&&(Math.abs(u.y-postY(obj))<60||Math.abs(u.y-floor(obj.x()))<60)){
    u.face=obj.x()>=u.x?1:-1;u.action="Штурм";u.vx=0;startSword(u,null);move(u,dt);return;
   }
   if(u.repair>0||repair(u,dt)){u.action="Ремонт";u.vx=0;move(u,dt);return;}
@@ -529,7 +529,7 @@ final class BattleWorld {
   w.reset();u=new Unit(1,false);v=new Unit(-1,false);p=w.posts.get(1);p.gate=0;w.placeUnit(u,p.x()-21);w.placeUnit(v,p.x()+21);w.units.add(u);w.units.add(v);w.allyClock=w.enemyClock=999;for(int n=0;n<1800;n++)w.step(1f/60,0,false);check(u.hp==0||v.hp==0,"contested outpost must resolve by combat");
   w.reset();p=w.posts.get(0);p.team=1;w.gold=300;w.placeUnit(w.player,p.x()-25);check(w.improvePost(w.player,p,false)&&p.level==2&&p.maxGate()==225,"post upgrades");w.player.xp=30;w.player.coins=50;check(w.improveUnit(w.player,false)&&w.player.level==2&&w.player.maxHp()==68,"unit upgrades");w.placeUnit(w.player,w.coreX(1));check(w.improveBase(w.player,false)&&w.maxCore(1)==375,"base upgrades");
   w.reset();w.allyClock=w.enemyClock=999;v=new Unit(-1,false);w.placeUnit(v,w.player.x+25);w.units.add(v);w.playerAttack=true;for(int n=0;n<50;n++)w.step(1f/60,0,false);check(v.hp<60,"player attack");
-  w.reset();w.allyClock=999;w.enemyClock=999;w.spawn(1);for(int n=0;n<10800;n++)w.step(1f/60,0,false);check(w.posts.get(0).team==1&&w.posts.get(2).team==1&&w.red<300,"AI captures all points and attacks core");
+  w.reset();w.allyClock=999;w.enemyClock=999;w.spawn(1);for(int n=0;n<10800;n++)w.step(1f/60,0,false);System.out.println("Solo siege: posts="+w.posts.get(0).team+","+w.posts.get(1).team+","+w.posts.get(2).team+" red="+w.red+" bombs="+w.bombsUsed);for(Unit q:w.units)System.out.println("Solo soldier x="+q.x+" y="+q.y+" action="+q.action+" stuck="+q.stuck);check(w.posts.get(0).team==1&&w.posts.get(2).team==1&&w.red<300,"AI captures all points and attacks core");
   w.reset();for(int n=0;n<7200;n++){w.step(1f/60,0,false);check(w.count(1)<=ARMY_CAP&&w.count(-1)<=ARMY_CAP,"army cap");}System.out.println("Full match: time="+w.time+" kills blue="+w.kills+" total deaths="+w.combatDeaths+" posts="+w.posts.get(0).team+","+w.posts.get(1).team+","+w.posts.get(2).team);for(Unit soldier:w.units)System.out.println("unit "+soldier.team+" x="+soldier.x+" y="+soldier.y+" hp="+soldier.hp+" action="+soldier.action);check(w.combatDeaths>0,"full match has combat deaths on either team");
   w.reset();w.allyClock=w.enemyClock=999;Unit bow=new Unit(1,false);bow.archer=true;bow.hp=bow.maxHp();Unit dummy=new Unit(-1,false);w.placeUnit(bow,240);w.placeUnit(dummy,310);w.units.add(bow);w.units.add(dummy);check(bow.maxHp()==42,"archer health");check(w.trajectory(bow,dummy)!=null,"clear arrow trajectory");w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp<60&&w.arrowHits==1,"arrow flight and damage");
   w.reset();w.placeUnit(bow,240);w.placeUnit(dummy,310);dummy.hp=60;dummy.face=-1;dummy.guard=2;w.units.add(dummy);w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp==58&&bow.stun==0,"front shield blocks arrow without remote stun");
