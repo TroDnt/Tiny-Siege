@@ -306,6 +306,8 @@ final class BattleWorld {
  float[] trajectory(Unit u,Unit v){
   float x=u.x+(v.x>=u.x?10:-10),y=u.y-21,dx=v.x-x,dy=v.y-17-y;
   if(Math.abs(dx)<8||Math.abs(dx)>480||Math.abs(dy)>350)return null;
+  // At close range do not lob through a closed gate to hit someone directly behind it.
+  for(Post p:posts)if(gateBlocks(p,u.team)&&(x-p.x())*(v.x-p.x())<0&&Math.abs(u.x-p.x())<55&&Math.abs(v.x-p.x())<55&&u.y>postY(p)-57&&v.y>postY(p)-57)return null;
   float base=Math.max(.22f,Math.abs(dx)/ARROW_SPEED);
   for(float t=base;t<=2.75f;t+=.14f){float vx=dx/t,vy=(dy-.5f*ARROW_G*t*t)/t;if(Math.abs(vy)>440)continue;
    int n=Math.max(2,(int)(t*100));boolean clear=true;
@@ -548,7 +550,7 @@ final class BattleWorld {
   w.reset();for(int n=0;n<10800;n++){w.step(1f/60,0,false);check(w.count(1)<=ARMY_CAP&&w.count(-1)<=ARMY_CAP,"army cap");}System.out.println("Full match: time="+w.time+" kills blue="+w.kills+" total deaths="+w.combatDeaths+" posts="+w.posts.get(0).team+","+w.posts.get(1).team+","+w.posts.get(2).team);for(Unit soldier:w.units)System.out.println("unit "+soldier.team+" x="+soldier.x+" y="+soldier.y+" hp="+soldier.hp+" action="+soldier.action);check(w.combatDeaths>0,"full match has combat deaths on either team");
   w.reset();w.allyClock=w.enemyClock=999;Unit bow=new Unit(1,false);bow.archer=true;bow.hp=bow.maxHp();Unit dummy=new Unit(-1,false);w.placeUnit(bow,240);w.placeUnit(dummy,310);w.units.add(bow);w.units.add(dummy);check(bow.maxHp()==42,"archer health");check(w.trajectory(bow,dummy)!=null,"clear arrow trajectory");w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp<60&&w.arrowHits==1,"arrow flight and damage");
   w.reset();w.placeUnit(bow,240);w.placeUnit(dummy,310);dummy.hp=60;dummy.face=-1;dummy.guard=2;w.units.add(dummy);w.shoot(bow,dummy);for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp==58&&bow.stun==0,"front shield blocks arrow without remote stun");
-  w.reset();Post gate=w.posts.get(0);w.placeUnit(bow,gate.x()-30);w.placeUnit(dummy,gate.x()+30);check(w.trajectory(bow,dummy)==null,"closed gate stops arrow");
+  w.reset();Post gate=w.posts.get(0);w.placeUnit(bow,gate.x()-30);w.placeUnit(dummy,gate.x()+30);check(w.trajectory(bow,dummy)==null,"closed gate stops arrow");check(w.arrowSolid(gate.x(),w.postY(gate)-20,1),"physical gate blocks projectile");
   w.reset();w.allyClock=w.enemyClock=999;check(w.spawn(1),"first sword");w.units.get(0).x+=50;check(w.spawn(1)&&w.units.get(1).archer,"mixed army");
   w.reset();w.allyClock=w.enemyClock=999;Unit test=w.player;check(w.startSword(test,null),"first swing");check(!w.startSword(test,null),"cooldown prevents spam");for(int n=0;n<40;n++)w.step(1f/60,0,false);check(!w.startSword(test,null),"cooldown persists after strike");for(int n=0;n<20;n++)w.step(1f/60,0,false);check(w.startSword(test,null),"cooldown ends");
   w.reset();test=w.player;Unit defender=new Unit(-1,false);w.placeUnit(defender,test.x+18);defender.face=-1;defender.guard=1;w.hit(test,defender);float px=test.x;w.playerAttack=w.playerGuard=true;for(int n=0;n<20;n++)w.playerStep(1f/60,1,true);check(test.x<px&&test.stun>0&&test.windup==0&&test.guard==0,"player stun overrides held input and recoils");
