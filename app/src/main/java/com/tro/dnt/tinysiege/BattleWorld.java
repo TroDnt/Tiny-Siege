@@ -61,6 +61,7 @@ final class BattleWorld {
    ground[i]=originalGround[i]=h;for(int j=h;j<R;j++)tile[i][j]=EARTH;
   }
   brokenWood=brokenEarth=brokenStone=bombsUsed=healed=climbs=excavations=0;bombs.clear();blasts.clear();fires.clear();rubble.clear();fxRng.setSeed(773);aimLocked=highArc=false;terrainRng.setSeed(9021);units.clear();arrows.clear();arrowsFired=arrowHits=parries=counterHits=chargedHits=volleys=airHits=slams=0;tacticsClock=0;player.archer=false;debris.clear();sparks.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(49,"Перевал"));posts.add(new Post(78,"Восточный форт"));
+  for(Post p:posts){int base=originalGround[p.col];for(int i=p.col-2;i<=p.col+2;i++){int old=originalGround[i];if(old<base)for(int j=old;j<base;j++)clear(i,j);else for(int j=base;j<old;j++)put(i,j,EARTH,0);ground[i]=originalGround[i]=base;}}
   for(int i=0;i<N;i++){if(protectedGround(i)){put(i,originalGround[i],STONE,0);}for(int j=originalGround[i]+DIG_LIMIT;j<R;j++)put(i,j,STONE,0);}
   fort(3,1);fort(N-10,-1);placeUnit(player,11*T+12);player.level=1;player.xp=0;player.coins=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;
   gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Возьми аванпосты и штурмуй крепость!");
@@ -569,6 +570,7 @@ final class BattleWorld {
   w.reset();Unit fall=new Unit(1,false);fall.slamDrop=12;int low=w.slamDamage(fall);fall.slamDrop=48;int mid=w.slamDamage(fall);fall.slamDrop=180;check(low<mid&&mid<w.slamDamage(fall),"fall height scales damage");fall.slamDrop=800;check(w.slamDamage(fall)==fall.power()+18,"fall damage capped");
   w.reset();w.posts.get(0).team=1;int cliff=30;for(int n=0;n<6;n++)w.damage(cliff,w.ground[cliff],1);Unit bot=new Unit(1,false);w.placeUnit(bot,cliff*T+12);w.units.add(bot);w.allyClock=w.enemyClock=999;for(int n=0;n<420;n++)w.ai(bot,1f/60);System.out.println("Climb test: x="+bot.x+" y="+bot.y+" climbs="+w.climbs+" action="+bot.action);check(bot.x>(cliff+1)*T&&w.climbs>0,"full AI escapes excavated wall toward next objective");
   w.reset();int col=30,base=w.originalGround[col];for(int k=0;k<9;k++)w.damage(col,w.ground[col],999);check(w.ground[col]==base+5,"sword depth limit");Bomb deep=new Bomb(w.player);deep.x=col*T+12;deep.y=(base+5)*T+12;w.explode(deep);check(w.at(col,base+5)==STONE&&w.ground[col]<=base+5,"bomb cannot break bedrock");p=w.posts.get(0);check(w.at(p.col,w.originalGround[p.col])==STONE,"fort has stone paving");Unit ghost=new Unit(1,false);w.placeUnit(ghost,29*T+12);ghost.wallDir=1;ghost.y-=100;check(!w.scramble(ghost,1,1f/60)&&ghost.wallDir==0,"no climbing without contact");w.reset();w.changeClass();w.firePlayerBow(false);check(w.player.attack==BOW_CD&&BOW_CD<SWORD_CD,"faster bow cooldown");
-  System.out.println("PASS: five-block excavation, stone approaches, contact climbing, faster bow and prior regressions");
+  w.reset();for(Post fort:w.posts)for(int i=fort.col-2;i<=fort.col+2;i++)check(w.floor(i*T+12)==w.postY(fort)&&w.at(i,w.originalGround[i])==STONE,"level continuous outpost foundation");
+  System.out.println("PASS: level outpost foundations and prior regressions");
  }
 }
