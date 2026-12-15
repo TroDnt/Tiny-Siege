@@ -45,8 +45,19 @@ public class MainActivity extends Activity {
   }
   boolean down(int k){return held.indexOfValue(k)>=0;}
   float clamp(float n,float a,float b){return Math.max(a,Math.min(b,n));}
-  void camera(float amount){float targetZoom=world.player.archer?(portrait?.73f:.72f):(portrait?.94f:.84f);zoom+=(targetZoom-zoom)*Math.min(1,amount*.65f);float vw=W/zoom,vh=(bottom-top)/zoom;float look=world.player.archer?world.player.face*vw*.23f:0;float aimX=clamp(world.player.x-vw*.48f+look,0,Math.max(0,WIDTH-vw));
-   float aimY=world.player.y-vh*.64f+(world.player.archer?clamp(world.player.aimAngle/80f,-1,1)*vh*.10f:0);aimY=Math.max(-140,Math.min(HEIGHT-vh,aimY));camX+=(aimX-camX)*amount;camY+=(aimY-camY)*amount;}
+  float cameraLook,cameraAim;
+  void camera(float amount){
+   boolean bow=world.player.archer;float targetZoom=bow?(portrait?.73f:.72f):(portrait?.94f:.84f);
+   float blend=amount>=1?1:Math.min(1,amount*.28f);
+   zoom+=(targetZoom-zoom)*blend;
+   float vw=W/zoom,vh=(bottom-top)/zoom;
+   float targetLook=bow?world.player.face*vw*.23f:0,targetAim=bow?clamp(world.player.aimAngle/80f,-1,1)*vh*.10f:0;
+   cameraLook+=(targetLook-cameraLook)*blend;cameraAim+=(targetAim-cameraAim)*blend;
+   float aimX=clamp(world.player.x-vw*.48f+cameraLook,0,Math.max(0,WIDTH-vw));
+   float aimY=clamp(world.player.y-vh*.64f+cameraAim,-140,Math.max(-140,HEIGHT-vh));
+   float follow=amount>=1?1:amount*(bow?.48f:.85f);
+   camX+=(aimX-camX)*follow;camY+=(aimY-camY)*follow;
+  }
   void reset(){world.reset();visualTime=0;knightArt.reset();clearControls();acc=0;camera(1);}
   void rect(float x,float y,float w,float h,int color){if(w<=0||h<=0)return;p.setColor(color);c.drawRect((int)Math.floor(x),(int)Math.floor(y),(int)Math.ceil(x+w),(int)Math.ceil(y+h),p);}
   void text(String s,float x,float y,int size,int color){p.setTypeface(font);p.setTextSize(size);p.setColor(color);p.setAntiAlias(true);c.drawText(s,x,y,p);p.setAntiAlias(false);}
@@ -96,10 +107,10 @@ public class MainActivity extends Activity {
    for(int y=0;y<vh;y+=3){float t=y/Math.max(1,vh);int col=t<.63f?blend(0xff537da0,0xffa4c5c6,t/.63f):blend(0xffa4c5c6,0xffe6d7ab,(t-.63f)/.37f);rect(0,top+y,W,3,col);}
    float sx=W*.74f-camX*.018f,sy=top+vh*.18f;
    p.setColor(0x12ffe8af);c.drawCircle(sx,sy,45,p);p.setColor(0x20ffe9b5);c.drawCircle(sx,sy,31,p);p.setColor(0xfff8dfa2);c.drawCircle(sx,sy,20,p);
-   float cloudSpan=W+420;
-   for(int layer=0;layer<2;layer++)for(int i=0;i<3;i++){int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?3.5f:8.5f)-camX*(layer==0?.035f:.18f);float x=((i*cloudSpan/3+travel)%cloudSpan+cloudSpan)%cloudSpan-180;
-    float y=top+vh*(.08f+noise(seed)*.31f)+wave(visualTime*.25f+i)*2;float size=(layer==0?60:92)*(1+noise(seed+7)*.40f);
-    cloud(x,y,size,seed,layer==0?0xffafc6c7:0xffccd5ce,layer==0?0xffd0ded8:0xffeee6d0);}
+   float cloudSpan=W+460;
+   for(int layer=0;layer<2;layer++)for(int i=0;i<3;i++){int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?.35f:12.5f)-camX*(layer==0?.008f:.22f);float x=((i*cloudSpan/3+travel)%cloudSpan+cloudSpan)%cloudSpan-180;
+    float y=top+vh*(layer==0?.10f+noise(seed)*.22f:.18f+noise(seed)*.27f)+wave(visualTime*.25f+i)*(layer==0?.25f:2);float size=(layer==0?38:110)*(1+noise(seed+7)*.40f);
+    cloud(x,y,size,seed,layer==0?0xff98b6c0:0xffccd5ce,layer==0?0xffaec8ce:0xffeee6d0);}
    ridge(land+32,Math.max(85,vh*.35f),.075f,310,0xff91a9b5,0xffa8bac3);
    ridge(land+43,Math.max(72,vh*.27f),.14f,487,0xff79969d,0xff8ca6aa);
    // Ruins and a village sit behind the forest; their position is world anchored.
@@ -218,6 +229,8 @@ public class MainActivity extends Activity {
    polygon(0xffe1f5e2,x,y-37+bob,x-8,y-25+bob,x-4,y-15+bob,x+2,y-26+bob);
   }
   void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
+   // Extend narrow stone piers down to the actual surviving terrain beneath the tower.
+   for(int side:new int[]{-1,1}){float xx=x+side*35;float bottomY=world.floor(xx);if(bottomY>y+1){for(float yy=y;yy<bottomY;yy+=12){float hh=Math.min(12,bottomY-yy);rect(xx-7,yy,14,hh,0xff484e47);rect(xx-6,yy+1,12,Math.max(1,hh-2),0xff72766a);rect(xx-5,yy+1,10,1,0xff91947e);}}}
    // Individually rendered stone backing and platforms; empty cells remain visible as breaches.
    for(int k=0;k<o.level*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
     float xx=world.segmentX(o,seg)-10,yy=world.masonryY(o,k)-9;
