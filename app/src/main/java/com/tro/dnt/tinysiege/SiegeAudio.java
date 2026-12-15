@@ -17,32 +17,32 @@ final class SiegeAudio {
  }
  // Short nonverbal vocalizations synthesized locally; no TTS engine or downloads.
  static short[] cry(int kind,int variation){
-  Random rng=new Random(710+kind*37+variation);double duration=kind==1?.66:kind==3?.48:kind==4?.34:.27+variation*.045;
-  short[] a=new short[(int)(RATE*duration)];double phase=0,rough=0,breath=0;
-  double base=105+variation*13+(kind==2?38:0);
+  Random rng=new Random(987+kind*79+variation);double duration=kind==1?.34:kind==3?.22:.14+variation*.018;
+  short[] a=new short[(int)(RATE*duration)];double phase=0,low=0,band=0,prev=0;
+  double base=92+variation*8;
   for(int i=0;i<a.length;i++){double t=i/(double)RATE,u=t/duration;
-   double env=Math.min(1,t/.028)*Math.pow(Math.max(0,1-u),.8)*Math.min(1,(1-u)*9);
-   double pitch=base*(1+.50*Math.sin(Math.PI*u)-.24*u+(kind==3?.18:0));phase+=2*Math.PI*pitch/RATE;
-   double noise=rng.nextDouble()*2-1;rough=.83*rough+.17*noise;breath=.35*breath+.65*noise;
-   double f1=kind==2?430:kind==4?510:760,f2=kind==2?1750:kind==4?1100:1280;
-   double value=0;for(int h=1;h<=32;h++){double hz=h*pitch;double weight=.16/h+.50*Math.exp(-Math.pow((hz-f1)/175,2))/Math.sqrt(h)+.28*Math.exp(-Math.pow((hz-f2)/240,2))/Math.sqrt(h);value+=weight*Math.sin(phase*h+.15*Math.sin(phase*.5)*h);}
-   double pulse=.75+.25*Math.sin(phase*.5);double v=(value*pulse+rough*.36+breath*.08)*env;
-   a[i]=clip(Math.tanh(v*2.2)*.75);
+   double env=Math.min(1,t/.014)*Math.pow(Math.max(0,1-u),1.6)*Math.min(1,(1-u)*12);
+   double noise=rng.nextDouble()*2-1;low=.91*low+.09*noise;band=.72*band+.28*(noise-low);
+   double pitch=base*(1+.12*Math.sin(Math.PI*u)-.25*u);phase+=pitch/RATE;if(phase>=1)phase-=1;
+   double pulse=phase<.33?Math.sin(phase*Math.PI/.33):0;
+   double excitation=(pulse-.21)*.38+band*.72;double filtered=.62*prev+.38*excitation;prev=filtered;
+   double v=kind==2||kind==4?band*.7+low*.28:filtered*.75+band*.36;
+   a[i]=clip(Math.tanh(v*2.1)*env*.56);
   }return a;
  }
  void loadVoices(Context ctx){try{voices=new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();voices.setOnLoadCompleteListener((sp,id,status)->{if(status==0)ready.add(id);});
-  for(int k=0;k<5;k++)for(int j=0;j<4;j++){File f=new File(ctx.getCacheDir(),"siege-cry-v1-"+k+"-"+j+".wav");writeWav(f,cry(k,j));voiceIds[k][j]=voices.load(f.getAbsolutePath(),1);}
+  for(int k=0;k<5;k++)for(int j=0;j<4;j++){File f=new File(ctx.getCacheDir(),"siege-cry-v2-"+k+"-"+j+".wav");writeWav(f,cry(k,j));voiceIds[k][j]=voices.load(f.getAbsolutePath(),1);}
  }catch(Exception ignored){}}
- int cryKind(String a){if(a.contains("Удар с падения")||a.contains("Рывок")||a.contains("Штурм"))return 1;if(a.contains("Стрель")||a.contains("Прицел")||a.contains("Выстрел"))return 2;if(a.contains("Карабкается")||a.contains("Подъём"))return 4;if(a.contains("Бой")||a.contains("Замах")||a.equals("Удар"))return 0;return -1;}
+ int cryKind(String a){if(a.contains("Удар с падения")||a.contains("Рывок"))return 1;if(a.contains("Стрель")||a.contains("Выстрел"))return 2;if(a.contains("Карабкается")||a.contains("Подъём"))return 4;if(a.contains("Бой")||a.contains("Замах")||a.equals("Удар"))return 0;return -1;}
  void battleVoices(BattleWorld w){
   if(w.time<lastTime){previousHp.clear();previousAction.clear();lastVoice=-20;}lastTime=w.time;
   if(!active||muted||voices==null)return;
   BattleWorld.Unit chosen=null;int kind=-1;float best=Float.MAX_VALUE;
-  for(int n=-1;n<w.units.size();n++){BattleWorld.Unit u=n<0?w.player:w.units.get(n);String a=u.action==null?"":u.action;Integer hp=previousHp.put(u,u.hp);String old=previousAction.put(u,a);int k=hp!=null&&u.hp<hp?3:a.equals(old)?-1:cryKind(a);if(k<0||u.hp<=0&&k!=3)continue;
+  for(int n=-1;n<w.units.size();n++){BattleWorld.Unit u=n<0?w.player:w.units.get(n);String a=u.action==null?"":u.action;Integer hp=previousHp.put(u,u.hp);String old=previousAction.put(u,a);int k=hp!=null&&u.hp<hp?3:a.equals(old)?-1:cryKind(a);if(k<0||u.hp<=0&&k!=3||k!=3&&voiceRandom.nextFloat()>.42f)continue;
    float distance=Math.abs(u.x-w.player.x)+Math.abs(u.y-w.player.y)*.65f;float score=distance-(k==3?35:0);
    if(distance<250&&score<best){chosen=u;kind=k;best=score;}}
-  if(chosen==null||w.time-lastVoice<.95f)return;int id=voiceIds[kind][voiceRandom.nextInt(4)];if(id==0||!ready.contains(id))return;
-  float distance=Math.abs(chosen.x-w.player.x),volume=.66f*(1-distance/430);float pan=Math.max(-.55f,Math.min(.55f,(chosen.x-w.player.x)/240));float pitch=(chosen.archer?1.12f:.88f)+(voiceRandom.nextFloat()-.5f)*.10f;
+  if(chosen==null||w.time-lastVoice<1.6f)return;int id=voiceIds[kind][voiceRandom.nextInt(4)];if(id==0||!ready.contains(id))return;
+  float distance=Math.abs(chosen.x-w.player.x),volume=.42f*(1-distance/430);float pan=Math.max(-.55f,Math.min(.55f,(chosen.x-w.player.x)/240));float pitch=(chosen.archer?1.12f:.88f)+(voiceRandom.nextFloat()-.5f)*.10f;
   if(voiceStream!=0)voices.stop(voiceStream);voiceStream=voices.play(id,volume*(1-Math.max(0,pan)),volume*(1+Math.min(0,pan)),1,0,pitch);if(voiceStream!=0)lastVoice=w.time;
  }
  static double hz(int midi){return 440*Math.pow(2,(midi-69)/12.0);}
