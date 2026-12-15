@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
    else{rect(x+1,y+12,T-2,1,0xff52595b);rect(x+11,y+3,1,9,0xff52595b);rect(x+5,y+13,1,10,0xff52595b);rect(x+18,y+13,1,10,0xff52595b);int n=hash(i*19+j*31)&7;rect(x+3+n,y+5,4,2,0xff909894);rect(x+14,y+17,3,1,0xff666d6c);}
    if(type==STONE&&j>=world.originalGround[i]){
     int h=hash(i*79+j*127);boolean surface=world.at(i,j-1)==0;
-    if(world.footing(i,j)&&j>world.originalGround[i]){rect(x,y,T,T,0xff625d50);int q=hash(i*79+j*127);rect(x+1,y+2,10,8,0xff77796e);rect(x+12,y+4,11,7,0xff85867a);rect(x+4,y+13,17,8,0xff71756a);if((q&3)==0)rect(x+3,y+3,4,2,0xff929486);}
+    if(world.footing(i,j)){rect(x,y,T,T,0xff695440);for(int k=0;k<6;k++){int q=hash(h+k*37);float xx=x+1+(k%2)*12+((q>>>5)&1),yy=y+1+(k/2)*8;float w=8+(q&3),hh=5+((q>>>3)&1);int rock=(q&4)==0?0xff848377:0xff777b70;rect(xx+1,yy,w-2,hh,rock);rect(xx,yy+1,w,hh-2,rock);rect(xx+2,yy+1,w-4,1,0xffa09b87);if((q&3)!=0){rect(xx+1,yy+hh-1,4,2,0xff657549);rect(xx+3,yy+hh,2,1,0xff849457);}}if(surface){rect(x,y,T,2,0xff7f9256);rect(x+3,y-1,4,2,0xff8fa35c);}}
     else if(j>=world.originalGround[i]+DIG_LIMIT){rect(x,y,T,T,0xff51463b);for(int k=0;k<4;k++){int q=hash(h+k*29);rect(x+((q>>>5)&15),y+((q>>>12)&15),3+(q&3),2,0xff66584a);}if(j==world.originalGround[i]+DIG_LIMIT){rect(x,y,T,3,0xff6d6251);rect(x+3,y+3,6,2,0xff796d58);}}
     else if(surface){rect(x,y,T,T,0xff756b54);rect(x+1,y+1,11,8,0xff83877a);rect(x+13,y+1,10,8,0xff777e72);rect(x+2,y+2,9,2,0xffa4aa90);rect(x+14,y+2,8,2,0xffa4aa90);rect(x,y+10,T,2,0xff5d6256);rect(x,y, T,1,0xff9ca58a);for(int k=0;k<4;k++){int q=hash(h+k*23);float xx=x+2+k*6;rect(xx,y+2,3+(q&3),2+(q&1),0xff60774c);if((q&3)==0)rect(xx+1,y-2,2,4,0xff89a259);}}
     else if((h&3)==0){rect(x+1,y+11,7,2,0xff657452);rect(x+6,y+12,3,3,0xff75845a);}
@@ -230,9 +230,6 @@ public class MainActivity extends Activity {
    polygon(0xffe1f5e2,x,y-37+bob,x-8,y-25+bob,x-4,y-15+bob,x+2,y-26+bob);
   }
   void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
-   // A shallow dressed stone plinth connects the walls to the load-bearing footing.
-   rect(x-50,y-4,100,8,0xff484e47);rect(x-48,y-4,96,3,0xffa0a293);
-   for(int k=0;k<6;k++){float xx=x-48+k*16;rect(xx+1,y+1,14,3,0xff777b70);}
    // Individually rendered stone backing and platforms; empty cells remain visible as breaches.
    for(int k=0;k<o.level*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
     float xx=world.segmentX(o,seg)-10,yy=world.masonryY(o,k)-9;
