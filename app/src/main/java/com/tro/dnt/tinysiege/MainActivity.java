@@ -193,7 +193,8 @@ public class MainActivity extends Activity {
    else{rect(x+1,y+12,T-2,1,0xff52595b);rect(x+11,y+3,1,9,0xff52595b);rect(x+5,y+13,1,10,0xff52595b);rect(x+18,y+13,1,10,0xff52595b);int n=hash(i*19+j*31)&7;rect(x+3+n,y+5,4,2,0xff909894);rect(x+14,y+17,3,1,0xff666d6c);}
    if(type==STONE&&j>=world.originalGround[i]){
     int h=hash(i*79+j*127);boolean surface=world.at(i,j-1)==0;
-    if(j>=world.originalGround[i]+DIG_LIMIT){rect(x,y,T,T,0xff51463b);for(int k=0;k<4;k++){int q=hash(h+k*29);rect(x+((q>>>5)&15),y+((q>>>12)&15),3+(q&3),2,0xff66584a);}if(j==world.originalGround[i]+DIG_LIMIT){rect(x,y,T,3,0xff6d6251);rect(x+3,y+3,6,2,0xff796d58);}}
+    if(world.footing(i,j)&&j>world.originalGround[i]){rect(x,y,T,T,0xff625d50);int q=hash(i*79+j*127);rect(x+1,y+2,10,8,0xff77796e);rect(x+12,y+4,11,7,0xff85867a);rect(x+4,y+13,17,8,0xff71756a);if((q&3)==0)rect(x+3,y+3,4,2,0xff929486);}
+    else if(j>=world.originalGround[i]+DIG_LIMIT){rect(x,y,T,T,0xff51463b);for(int k=0;k<4;k++){int q=hash(h+k*29);rect(x+((q>>>5)&15),y+((q>>>12)&15),3+(q&3),2,0xff66584a);}if(j==world.originalGround[i]+DIG_LIMIT){rect(x,y,T,3,0xff6d6251);rect(x+3,y+3,6,2,0xff796d58);}}
     else if(surface){rect(x,y,T,T,0xff756b54);rect(x+1,y+1,11,8,0xff83877a);rect(x+13,y+1,10,8,0xff777e72);rect(x+2,y+2,9,2,0xffa4aa90);rect(x+14,y+2,8,2,0xffa4aa90);rect(x,y+10,T,2,0xff5d6256);rect(x,y, T,1,0xff9ca58a);for(int k=0;k<4;k++){int q=hash(h+k*23);float xx=x+2+k*6;rect(xx,y+2,3+(q&3),2+(q&1),0xff60774c);if((q&3)==0)rect(xx+1,y-2,2,4,0xff89a259);}}
     else if((h&3)==0){rect(x+1,y+11,7,2,0xff657452);rect(x+6,y+12,3,3,0xff75845a);}
    }
@@ -229,8 +230,9 @@ public class MainActivity extends Activity {
    polygon(0xffe1f5e2,x,y-37+bob,x-8,y-25+bob,x-4,y-15+bob,x+2,y-26+bob);
   }
   void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
-   // Extend narrow stone piers down to the actual surviving terrain beneath the tower.
-   for(int side:new int[]{-1,1}){float xx=x+side*35;float bottomY=world.floor(xx);if(bottomY>y+1){for(float yy=y;yy<bottomY;yy+=12){float hh=Math.min(12,bottomY-yy);rect(xx-7,yy,14,hh,0xff484e47);rect(xx-6,yy+1,12,Math.max(1,hh-2),0xff72766a);rect(xx-5,yy+1,10,1,0xff91947e);}}}
+   // A shallow dressed stone plinth connects the walls to the load-bearing footing.
+   rect(x-50,y-4,100,8,0xff484e47);rect(x-48,y-4,96,3,0xffa0a293);
+   for(int k=0;k<6;k++){float xx=x-48+k*16;rect(xx+1,y+1,14,3,0xff777b70);}
    // Individually rendered stone backing and platforms; empty cells remain visible as breaches.
    for(int k=0;k<o.level*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
     float xx=world.segmentX(o,seg)-10,yy=world.masonryY(o,k)-9;
@@ -309,6 +311,7 @@ public class MainActivity extends Activity {
     for(int k=0;k<9;k++){float aa=k*.698f;rect(b.x+(float)Math.cos(aa)*rad*.8f-3,b.y+(float)Math.sin(aa)*rad*.8f-3,6,6,0x99776c5b);}
    }
    for(Arrow a:world.arrows){c.save();c.translate(a.x,a.y);c.rotate((float)Math.toDegrees(Math.atan2(a.vy,a.vx)));rect(-13,-1,12,2,0xffa97944);rect(-14,-2,4,4,0xffe8e4d3);polygon(0xffdce3db,0,-3,5,0,0,3);c.restore();}
+   for(Blood b:world.blood){int alpha=(int)(255*Math.min(1,b.life/1.5f));rect(b.x,b.y,b.settled?b.size+2:b.size,b.settled?1.5f:b.size,(alpha<<24)|0x8e2228);if(!b.settled)rect(b.x,b.y,1,1,(alpha<<24)|0xc94a43);}
    for(Spark s:world.sparks)rect(s.x,s.y,3,3,s.color);
    if(world.player.hp>0){aimPreview();unit(world.player);float x=world.player.x,y=world.player.y;polygon(0xffffd981,x-5,y-54,x+5,y-54,x,y-48);}
    c.restore();
@@ -320,7 +323,7 @@ public class MainActivity extends Activity {
    rect(0,bottom,W,H-bottom,0xff20303c);
    int owned=0;for(Post o:world.posts)if(o.team==1)owned++;
    String status="Форты "+owned+"/"+world.posts.size()+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+16,11,0xffe0e6db);
-   String personal="HP "+world.player.hp+"/"+world.player.maxHp()+"  •  Опыт "+world.player.xp+"  •  Личное золото "+world.player.coins+"  •  Ур. "+world.player.level;
+   String personal="HP "+world.player.hp+"/"+world.player.maxHp()+"  •  Личное золото "+world.player.coins+"  •  Ур. "+world.player.level;
    rect(0,top,W,20,0xb020303c);text(personal,8,top+14,11,0xfff3d9a1);
    if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+34,12,0xffffd987);
    else if(!portrait&&world.noticeTime>0)text(world.notice,Math.max(W*.40f,180),top+34,11,0xffffd987);
