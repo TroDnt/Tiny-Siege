@@ -273,9 +273,9 @@ final class BattleWorld {
   for(Post p:posts)if(gateBlocks(p,u.team)&&gateOverlap(p,u.x+dir*4,u.y)){u.wallDir=0;return false;}
   // Contact is checked against the actual collision grid, not the original terrain height.
   boolean wall=false;int i=col(u.x+dir*(BODY_W+2));
-  for(int j=row(u.y-1);j>=row(u.y-BODY_H+1);j--){int t=at(i,j);if(t==EARTH||t==STONE&&j>=originalGround[Math.max(0,Math.min(N-1,i))])wall=true;}
+  for(int j=row(u.y-1);j>=row(u.y-BODY_H+1);j--){int t=at(i,j);if(t==EARTH||t==STONE)wall=true;}
   boolean contact=blocked(u.x+dir*2,u.y,u.team);
-  if(!wall||!contact){u.wallDir=0;u.climbing=false;return false;}
+  if(!wall||!contact){if(u.wallDir==dir&&!blocked(u.x+dir*4,u.y,u.team)){u.x+=dir*4;u.vy=-65;}u.wallDir=0;u.climbing=false;return false;}
   float ny=u.y-125*dt;if(blocked(u.x,ny,u.team)){u.wallDir=0;u.climbing=false;return false;}
   u.wallDir=dir;u.y=ny;u.vx=dir*35;u.vy=-65;u.grounded=false;u.climbing=true;u.walk+=75*dt;climbs++;u.action="Карабкается";return true;
  }
