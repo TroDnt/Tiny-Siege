@@ -253,9 +253,10 @@ final class BattleWorld {
  boolean dashStep(Unit u,float dt){if(u.dash<=0)return false;u.dash=Math.max(0,u.dash-dt);u.face=u.dashDir;u.vx=u.dashDir*DASH_SPEED;u.action="Рывок";move(u,dt);for(Unit v:units)dashContact(u,v);if(u.team==-1)dashContact(u,player);if(u.stun>0)return true;if(Math.abs(u.vx)<1){swingAtWorld(u);u.dash=0;}if(u.dash<=0){u.vx=0;u.slashFlash=.18f;}return true;}
  boolean strikeFrontBlock(Unit u){int[] rows={row(u.y-13),row(u.y-BODY_H+3),row(u.y+3)};for(int j:rows)for(float distance=BODY_W+2;distance<=34;distance+=3){int i=col(u.x+u.face*distance);if(i==col(u.x))continue;if(at(i,j)==STONE)break;if(at(i,j)==WOOD||diggable(i,j)){damage(i,j,16);excavations++;return true;}}return false;}
  boolean digAhead(Unit u){int i=col(u.x+u.face*(BODY_W+6));int[] rows={row(u.y-13),row(u.y-BODY_H+2),row(u.y+3)};for(int j:rows)if(diggable(i,j)){damage(i,j,16);excavations++;return true;}return false;}
+ boolean coreInSiegeReach(Unit u,float reach){float dy=coreY(-u.team)-u.y;return Math.abs(coreX(-u.team)-u.x)<reach&&dy>=-30&&dy<=5*T+8&&u.grounded;}
  void swingAtWorld(Unit u){
   for(Post p:posts)if(gateBlocks(p,u.team)&&Math.abs(p.x()-u.x)<34&&(Math.abs(u.y-postY(p))<60||Math.abs(u.y-floor(p.x()))<60)&&(p.x()-u.x)*u.face>=-3){hitGate(p,18+3*(u.level-1));award(u,2,2);return;}
-  if(Math.abs(coreX(-u.team)-u.x)<32&&Math.abs(coreY(-u.team)-u.y)<34){if(u.team==1)red-=u.power();else blue-=u.power();award(u,3,3);emit(2);shake=2;return;}
+  if(coreInSiegeReach(u,32)){if(u.team==1)red-=u.power();else blue-=u.power();award(u,3,3);emit(2);shake=2;return;}
   if(strikeFrontBlock(u))return;strikePanel(u);
  }
  void timers(Unit u,float dt){
@@ -487,7 +488,7 @@ final class BattleWorld {
   if(holdPosition(u,dt))return;
   for(Post p:posts)if(Math.abs(u.x-p.x())<49&&Math.abs(u.y-roofY(p))<3){goal=p.x()+u.team*65;break;}
   if(obj!=null&&Math.abs(goal-obj.x())<1&&Math.abs(goal-u.x)<5){u.action="Захват";u.vx=0;move(u,dt);return;}
-  if(obj==null&&Math.abs(goal-coreX(-u.team))<1&&Math.abs(goal-u.x)<28&&Math.abs(u.y-coreY(-u.team))<30){u.action="Штурм";u.face=goal>=u.x?1:-1;u.vx=0;startSword(u,null);move(u,dt);return;}
+  if(obj==null&&Math.abs(goal-coreX(-u.team))<1&&coreInSiegeReach(u,28)){u.action="Штурм";u.face=goal>=u.x?1:-1;u.vx=0;startSword(u,null);move(u,dt);return;}
   u.action="Марш";walkToward(u,goal,84,dt);
  }
  void playerStep(float dt,int direction,boolean jumping){
