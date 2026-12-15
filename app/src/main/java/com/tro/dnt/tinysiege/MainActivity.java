@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
   float visualTime;
   final Path landscapePath=new Path();
   float wave(float phase){return (float)Math.sin(phase);}
-  float wind(float x){return 1.65f*wave(visualTime*1.35f+x*.016f)+.75f*wave(visualTime*3.1f-x*.035f)+.5f;}
+  float wind(float x){return 2.6f*wave(visualTime*1.35f+x*.016f)+1.15f*wave(visualTime*3.1f-x*.035f)+1.2f;}
   float noise(int n){return (hash(n)&65535)/65535f;}
   float smoothNoise(float x,int seed){int i=(int)Math.floor(x);float t=x-i;t=t*t*(3-2*t);return noise(i+seed)*(1-t)+noise(i+seed+1)*t;}
   int blend(int a,int b,float t){t=clamp(t,0,1);return Color.rgb((int)(Color.red(a)+(Color.red(b)-Color.red(a))*t),(int)(Color.green(a)+(Color.green(b)-Color.green(a))*t),(int)(Color.blue(a)+(Color.blue(b)-Color.blue(a))*t));}
@@ -69,10 +69,15 @@ public class MainActivity extends Activity {
    for(int x=0;x<W;x+=4){float q=x+camX*par;float yy=base-amp*(.58f*smoothNoise(q/105,seed)+.30f*smoothNoise(q/37,seed+231)+.12f*smoothNoise(q/12,seed+529));if(noise((int)(q/4)+seed)>.65f)rect(x,(int)(yy/2)*2,4,2,highlight);}
   }
   void cloud(float x,float y,float size,int seed,int shade,int light){
-   // Soft silhouettes constructed from overlapping, quantised pixel clusters.
-   for(int k=0;k<8;k++){float q=noise(seed+k*17),xx=x+size*(k*.12f-.44f),yy=y-size*(.055f+.14f*q);float w=size*(.24f+.10f*q),h=size*(.13f+.09f*q);rect(xx-w*.5f,yy,w,h,shade);rect(xx-w*.39f,yy-2,w*.78f,Math.max(3,h*.55f),light);}
-   rect(x-size*.43f,y+size*.035f,size*.86f,Math.max(2,size*.045f),shade);
-   rect(x-size*.34f,y+size*.08f,size*.65f,Math.max(2,size*.032f),0x22657579);
+   // One coherent silhouette, with rounded pixel-stepped lobes and a shaded underside.
+   float left=x-size*.52f,right=x+size*.52f,base=y+size*.09f;
+   for(float xx=left;xx<right;xx+=2){
+    float t=(xx-x)/size;float envelope=(float)Math.sqrt(Math.max(0,1-t*t*3.65f));
+    float lobe=.0f;for(int k=0;k<4;k++){float center=-.33f+k*.22f+(noise(seed+k*17)-.5f)*.10f;float d=(t-center)/(.18f+noise(seed+k*23)*.11f);lobe=Math.max(lobe,(float)Math.sqrt(Math.max(0,1-d*d))*(.12f+noise(seed+k*11+5)*.11f));}
+    float topY=(float)Math.floor((y-size*(.035f*envelope+lobe))/2)*2;
+    float bottomY=(float)Math.ceil((base-size*.08f*(1-envelope))/2)*2;
+    rect(xx,topY,2,bottomY-topY,shade);rect(xx,topY,2,Math.max(2,(bottomY-topY)*.63f),light);
+   }
   }
   void distantPine(float x,float y,float h,int co,int edge,int seed){
    float w=h*(.25f+noise(seed)*.16f);rect(x-1,y-h,2,h,co);
@@ -87,29 +92,32 @@ public class MainActivity extends Activity {
   }
   void sky(){
    float vh=bottom-top;float horizon=top+(408-camY)*zoom;
-   float land=clamp(horizon,top+vh*.15f,bottom+vh*.25f);
+   float land=clamp(top+vh*.63f+(horizon-(top+vh*.63f))*.34f,top+vh*.28f,bottom+vh*.14f);
    for(int y=0;y<vh;y+=3){float t=y/Math.max(1,vh);int col=t<.63f?blend(0xff537da0,0xffa4c5c6,t/.63f):blend(0xffa4c5c6,0xffe6d7ab,(t-.63f)/.37f);rect(0,top+y,W,3,col);}
    float sx=W*.74f-camX*.018f,sy=top+vh*.18f;
    p.setColor(0x12ffe8af);c.drawCircle(sx,sy,45,p);p.setColor(0x20ffe9b5);c.drawCircle(sx,sy,31,p);p.setColor(0xfff8dfa2);c.drawCircle(sx,sy,20,p);
    float cloudSpan=W+420;
-   for(int layer=0;layer<2;layer++)for(int i=0;i<5;i++){int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?1.8f:4.2f)-camX*(layer==0?.045f:.12f);float x=((i*cloudSpan/5+travel)%cloudSpan+cloudSpan)%cloudSpan-180;
-    float y=top+vh*(.08f+noise(seed)*.31f)+wave(visualTime*.25f+i)*2;float size=(layer==0?72:120)*(1+noise(seed+7)*.55f);
+   for(int layer=0;layer<2;layer++)for(int i=0;i<3;i++){int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?3.5f:8.5f)-camX*(layer==0?.035f:.18f);float x=((i*cloudSpan/3+travel)%cloudSpan+cloudSpan)%cloudSpan-180;
+    float y=top+vh*(.08f+noise(seed)*.31f)+wave(visualTime*.25f+i)*2;float size=(layer==0?60:92)*(1+noise(seed+7)*.40f);
     cloud(x,y,size,seed,layer==0?0xffafc6c7:0xffccd5ce,layer==0?0xffd0ded8:0xffeee6d0);}
    ridge(land+32,Math.max(85,vh*.35f),.075f,310,0xff91a9b5,0xffa8bac3);
    ridge(land+43,Math.max(72,vh*.27f),.14f,487,0xff79969d,0xff8ca6aa);
    // Ruins and a village sit behind the forest; their position is world anchored.
-   float q=290-camX*.21f,yy=land-38;int far=0xff718c8e;
+   float q=290-camX*.21f,yy=land-25;int far=0xff718c8e;
+   // Castle and village share the same ground plane; the hill extends below their foundations.
+   polygon(0xff718c8e,q-52,yy+40,q-24,yy+12,q-5,yy+4,q+80,yy+4,q+107,yy+18,q+142,yy+48,q+142,bottom,q-52,bottom);
    rect(q,yy-37,76,45,far);rect(q-5,yy-58,23,66,far);rect(q+58,yy-69,22,77,far);
    for(int k=0;k<3;k++){rect(q-5+k*8,yy-63,5,7,far);rect(q+58+k*7,yy-74,4,7,far);}
    rect(q+30,yy-23,9,23,0xff536f79);
+   polygon(0xff78918c,570-camX*.22f,land+50,610-camX*.22f,land-20,775-camX*.22f,land-20,830-camX*.22f,land+55,830-camX*.22f,bottom,570-camX*.22f,bottom);
    for(int i=0;i<4;i++){float x=620+i*37-camX*.22f,y=land-25+noise(i+909)*9;rect(x,y-15,23,17,0xff78918c);polygon(0xff607f83,x-4,y-15,x+11,y-26,x+27,y-15);rect(x+7,y-9,3,5,0xffb7bca4);}
    ridge(land+65,Math.max(58,vh*.20f),.25f,718,0xff63888a,0xff789a95);
    forest(land+35,.30f,19,45,1510,0xff5e8585,0xff6c9190);
    // Thin mist bands soften the boundary between the two wooded ridges.
-   for(int k=0;k<3;k++){float yy2=land-4+k*13;rect(0,yy2,W,11,0x126ed2c2);}
+   for(int k=0;k<5;k++){float yy2=land-8+k*11;float xx=((visualTime*(4+k)+k*137-camX*.24f)%(W+230)+W+230)%(W+230)-150;rect(xx,yy2,130+k*17,8,0x146ed2c2);}
    ridge(land+83,Math.max(48,vh*.16f),.42f,937,0xff426f6c,0xff567d76);
    forest(land+50,.49f,26,63,1921,0xff38645f,0xff47766a);
-   forest(land+94,.67f,42,79,2107,0xff30594f,0xff3d6c5d);
+   forest(land+94,.85f,42,79,2107,0xff30594f,0xff3d6c5d);
    // A small flock glides through the high, distant layer.
    for(int k=0;k<6;k++){float span=W+200,xx=((visualTime*8+k*14-camX*.10f+span*10)%span+span)%span-100,yy2=top+vh*.32f+k%3*5+wave(visualTime*.8f+k)*3;float flap=wave(visualTime*6+k*.8f)*3;
     polygon(0xff496a79,xx-5,yy2-flap,xx,yy2,xx+5,yy2-flap,xx,yy2+2);}
@@ -148,15 +156,15 @@ public class MainActivity extends Activity {
   void bush(float x,float y){float d=wind(x)*.7f;leafCluster(x+d,y-8,30,17,hash((int)x)+9,0xff315c40,0xff537a49,0xff8da85b);}
   void driftingLeaves(int from,int to){
    // Analytic particles: no growing arrays, no physics writes, and stable world coordinates.
-   for(int i=0;i<54;i++){float phase=noise(3000+i*13),t=visualTime*(.13f+noise(5000+i)*.10f)+phase;float f=t-(float)Math.floor(t);
-    float x=((noise(i*31+771)*WIDTH+visualTime*(9+noise(i+51)*9))%WIDTH+WIDTH)%WIDTH;
+   for(int i=0;i<110;i++){float phase=noise(3000+i*13),t=visualTime*(.13f+noise(5000+i)*.10f)+phase;float f=t-(float)Math.floor(t);
+    float x=((noise(i*31+771)*WIDTH+visualTime*(14+noise(i+51)*14))%WIDTH+WIDTH)%WIDTH;
     x+=wave(visualTime*1.7f+i)*11;int col=world.col(x);if(col<from||col>=to||col<0||col>=N)continue;
     float y=world.floor(x)-100+f*97+wave(visualTime*2.1f+i*3)*6;if(world.at(col,world.row(y))!=0)continue;
     float alpha=Math.min(1,Math.min(f*9,(1-f)*9));int color=((int)(alpha*210)<<24)|(i%4==0?0xd4bb70:i%4==1?0x9ab963:0x688f4e);
     float width=2+Math.abs(wave(visualTime*4+i))*3;
     c.save();c.translate(x,y);c.rotate(visualTime*75+i*71);rect(-width*.5f,-1,width,2,color);rect(0,-2,1,1,color);c.restore();
    }
-   for(int i=0;i<12;i++){float x=(noise(i+809)*WIDTH+visualTime*18)%WIDTH;if(x<from*T||x>to*T)continue;float y=world.floor(x)-35-noise(i+891)*65;float a=wave(visualTime*1.2f+i);if(a>.55f)rect(x,y,7+noise(i+981)*11,1,0x339ed0aa);}
+   for(int i=0;i<36;i++){float x=(noise(i+809)*WIDTH+visualTime*30)%WIDTH;if(x<from*T||x>to*T)continue;float y=world.floor(x)-35-noise(i+891)*65;float a=wave(visualTime*1.2f+i);if(a>.18f)rect(x,y,9+noise(i+981)*15,1,0x459ed0aa);}
   }
   void tile(int i,int j,int type){float x=i*T,y=j*T;
    if(type==EARTH){boolean surface=j==world.ground[i];int h=hash(i*57+j*117);int shade=j-world.ground[i];int dirt=shade<2?0xff72543b:shade<4?0xff614837:0xff4f4035;
