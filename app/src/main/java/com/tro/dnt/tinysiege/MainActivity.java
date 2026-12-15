@@ -47,43 +47,117 @@ public class MainActivity extends Activity {
   float clamp(float n,float a,float b){return Math.max(a,Math.min(b,n));}
   void camera(float amount){float vw=W/zoom,vh=(bottom-top)/zoom;float aimX=clamp(world.player.x-vw*.48f,0,Math.max(0,WIDTH-vw));
    float aimY=world.player.y-vh*.64f;aimY=Math.max(-140,Math.min(HEIGHT-vh,aimY));camX+=(aimX-camX)*amount;camY+=(aimY-camY)*amount;}
-  void reset(){world.reset();knightArt.reset();clearControls();acc=0;camera(1);}
+  void reset(){world.reset();visualTime=0;knightArt.reset();clearControls();acc=0;camera(1);}
   void rect(float x,float y,float w,float h,int color){if(w<=0||h<=0)return;p.setColor(color);c.drawRect((int)Math.floor(x),(int)Math.floor(y),(int)Math.ceil(x+w),(int)Math.ceil(y+h),p);}
   void text(String s,float x,float y,int size,int color){p.setTypeface(font);p.setTextSize(size);p.setColor(color);p.setAntiAlias(true);c.drawText(s,x,y,p);p.setAntiAlias(false);}
   void centered(String s,float x,float y,int size,int color){p.setTypeface(font);p.setTextSize(size);text(s,x-p.measureText(s)/2,y,size,color);}
   void polygon(int color,float... xy){Path q=new Path();q.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)q.lineTo(xy[i],xy[i+1]);q.close();p.setColor(color);c.drawPath(q,p);}
   int teamColor(int team){return team==1?0xff4c99db:team==-1?0xffc95347:0xffc6b38a;}
   int hash(int n){n=(n^61)^(n>>>16);n*=9;n=n^(n>>>4);n*=0x27d4eb2d;return n^(n>>>15);}
-  void sky(){int vh=(int)(bottom-top);for(int y=0;y<vh;y+=3){float f=y/(float)Math.max(1,vh);rect(0,top+y,W,3,Color.rgb((int)(79+116*f),(int)(123+78*f),(int)(156+50*f)));}
-   float sx=W*.78f-camX*.025f,sy=top+vh*.19f;rect(sx-14,sy-20,28,40,0xfff4dba6);rect(sx-20,sy-14,40,28,0xfff4dba6);
-   for(int i=-1;i<12;i++){float x=i*169-camX*.06f+world.time*.65f,y=top+25+(i*i%5)*12;
-    rect(x,y+5,64,4,0xffc6d9d8);rect(x+7,y,45,7,0xffe5e8da);rect(x+19,y-5,22,6,0xffe5e8da);}
-   for(int k=0;k<3;k++){int co=k==0?0xff8ca9b1:k==1?0xff739398:0xff557a7d;float base=bottom-vh*(k==0?.27f:k==1?.13f:.03f);
-    for(int i=-3;i<24;i++){float x=i*115-camX*(.11f+k*.09f),h=vh*(.27f+k*.025f)+(hash(i+9*k)&31);
-     polygon(co,x,base,x+20,base-h*.45f,x+43,base-h*.83f,x+60,base-h,x+72,base-h*.76f,x+95,base-h*.35f,x+128,base,x+128,bottom,x,bottom);}
+  // Visual time is independent of the combat RNG and never changes simulation state.
+  float visualTime;
+  final Path landscapePath=new Path();
+  float wave(float phase){return (float)Math.sin(phase);}
+  float wind(float x){return 1.65f*wave(visualTime*1.35f+x*.016f)+.75f*wave(visualTime*3.1f-x*.035f)+.5f;}
+  float noise(int n){return (hash(n)&65535)/65535f;}
+  float smoothNoise(float x,int seed){int i=(int)Math.floor(x);float t=x-i;t=t*t*(3-2*t);return noise(i+seed)*(1-t)+noise(i+seed+1)*t;}
+  int blend(int a,int b,float t){t=clamp(t,0,1);return Color.rgb((int)(Color.red(a)+(Color.red(b)-Color.red(a))*t),(int)(Color.green(a)+(Color.green(b)-Color.green(a))*t),(int)(Color.blue(a)+(Color.blue(b)-Color.blue(a))*t));}
+  void ridge(float base,float amp,float par,int seed,int color,int highlight){
+   landscapePath.reset();landscapePath.moveTo(-8,bottom+4);
+   for(int x=-8;x<=W+12;x+=4){float q=(x+camX*par);float yy=base-amp*(.58f*smoothNoise(q/105,seed)+.30f*smoothNoise(q/37,seed+231)+.12f*smoothNoise(q/12,seed+529));landscapePath.lineTo(x,(int)(yy/2)*2);}
+   landscapePath.lineTo(W+12,bottom+4);landscapePath.close();p.setColor(color);c.drawPath(landscapePath,p);
+   for(int x=0;x<W;x+=4){float q=x+camX*par;float yy=base-amp*(.58f*smoothNoise(q/105,seed)+.30f*smoothNoise(q/37,seed+231)+.12f*smoothNoise(q/12,seed+529));if(noise((int)(q/4)+seed)>.65f)rect(x,(int)(yy/2)*2,4,2,highlight);}
+  }
+  void cloud(float x,float y,float size,int seed,int shade,int light){
+   // Soft silhouettes constructed from overlapping, quantised pixel clusters.
+   for(int k=0;k<8;k++){float q=noise(seed+k*17),xx=x+size*(k*.12f-.44f),yy=y-size*(.055f+.14f*q);float w=size*(.24f+.10f*q),h=size*(.13f+.09f*q);rect(xx-w*.5f,yy,w,h,shade);rect(xx-w*.39f,yy-2,w*.78f,Math.max(3,h*.55f),light);}
+   rect(x-size*.43f,y+size*.035f,size*.86f,Math.max(2,size*.045f),shade);
+   rect(x-size*.34f,y+size*.08f,size*.65f,Math.max(2,size*.032f),0x22657579);
+  }
+  void distantPine(float x,float y,float h,int co,int edge,int seed){
+   float w=h*(.25f+noise(seed)*.16f);rect(x-1,y-h,2,h,co);
+   for(int k=0;k<4;k++){float yy=y-h+k*h*.185f,ww=w*(.25f+k*.25f);polygon(co,x,yy-h*.08f,x-ww,yy+h*.33f,x+ww,yy+h*.33f);if(k>0)rect(x-ww*.45f,yy+h*.22f,ww*.6f,2,edge);}
+  }
+  void forest(float base,float par,float spacing,float height,int seed,int co,int edge){
+   float offset=camX*par;int start=(int)Math.floor(offset/spacing)-3,end=start+(int)(W/spacing)+7;
+   for(int i=start;i<=end;i++){float x=i*spacing-offset+(noise(i+seed)*.6f-.3f)*spacing;
+    float y=base+12*smoothNoise(i*.21f,seed+70),h=height*(.57f+noise(i*19+seed)*.68f);
+    distantPine(x,y,h,co,edge,i+seed);}
+   rect(0,base+12,W,Math.max(0,bottom-base-12),co);
+  }
+  void sky(){
+   float vh=bottom-top;float horizon=top+(408-camY)*zoom;
+   float land=clamp(horizon,top+vh*.15f,bottom+vh*.25f);
+   for(int y=0;y<vh;y+=3){float t=y/Math.max(1,vh);int col=t<.63f?blend(0xff537da0,0xffa4c5c6,t/.63f):blend(0xffa4c5c6,0xffe6d7ab,(t-.63f)/.37f);rect(0,top+y,W,3,col);}
+   float sx=W*.74f-camX*.018f,sy=top+vh*.18f;
+   p.setColor(0x12ffe8af);c.drawCircle(sx,sy,45,p);p.setColor(0x20ffe9b5);c.drawCircle(sx,sy,31,p);p.setColor(0xfff8dfa2);c.drawCircle(sx,sy,20,p);
+   float cloudSpan=W+420;
+   for(int layer=0;layer<2;layer++)for(int i=0;i<5;i++){int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?1.8f:4.2f)-camX*(layer==0?.045f:.12f);float x=((i*cloudSpan/5+travel)%cloudSpan+cloudSpan)%cloudSpan-180;
+    float y=top+vh*(.08f+noise(seed)*.31f)+wave(visualTime*.25f+i)*2;float size=(layer==0?72:120)*(1+noise(seed+7)*.55f);
+    cloud(x,y,size,seed,layer==0?0xffafc6c7:0xffccd5ce,layer==0?0xffd0ded8:0xffeee6d0);}
+   ridge(land+32,Math.max(85,vh*.35f),.075f,310,0xff91a9b5,0xffa8bac3);
+   ridge(land+43,Math.max(72,vh*.27f),.14f,487,0xff79969d,0xff8ca6aa);
+   // Ruins and a village sit behind the forest; their position is world anchored.
+   float q=290-camX*.21f,yy=land-38;int far=0xff718c8e;
+   rect(q,yy-37,76,45,far);rect(q-5,yy-58,23,66,far);rect(q+58,yy-69,22,77,far);
+   for(int k=0;k<3;k++){rect(q-5+k*8,yy-63,5,7,far);rect(q+58+k*7,yy-74,4,7,far);}
+   rect(q+30,yy-23,9,23,0xff536f79);
+   for(int i=0;i<4;i++){float x=620+i*37-camX*.22f,y=land-25+noise(i+909)*9;rect(x,y-15,23,17,0xff78918c);polygon(0xff607f83,x-4,y-15,x+11,y-26,x+27,y-15);rect(x+7,y-9,3,5,0xffb7bca4);}
+   ridge(land+65,Math.max(58,vh*.20f),.25f,718,0xff63888a,0xff789a95);
+   forest(land+35,.30f,19,45,1510,0xff5e8585,0xff6c9190);
+   // Thin mist bands soften the boundary between the two wooded ridges.
+   for(int k=0;k<3;k++){float yy2=land-4+k*13;rect(0,yy2,W,11,0x126ed2c2);}
+   ridge(land+83,Math.max(48,vh*.16f),.42f,937,0xff426f6c,0xff567d76);
+   forest(land+50,.49f,26,63,1921,0xff38645f,0xff47766a);
+   forest(land+94,.67f,42,79,2107,0xff30594f,0xff3d6c5d);
+   // A small flock glides through the high, distant layer.
+   for(int k=0;k<6;k++){float span=W+200,xx=((visualTime*8+k*14-camX*.10f+span*10)%span+span)%span-100,yy2=top+vh*.32f+k%3*5+wave(visualTime*.8f+k)*3;float flap=wave(visualTime*6+k*.8f)*3;
+    polygon(0xff496a79,xx-5,yy2-flap,xx,yy2,xx+5,yy2-flap,xx,yy2+2);}
+  }
+  void leafCluster(float x,float y,float w,float h,int seed,int dark,int mid,int light){
+   // Staggered canopy clusters avoid the old rectangular tree look.
+   for(int k=0;k<6;k++){float xx=x+(noise(seed+k*13)-.5f)*w*.73f,yy=y+(noise(seed+k*31+7)-.5f)*h*.64f;float ww=w*(.33f+noise(seed+k*9)*.22f),hh=h*(.32f+noise(seed+k*23)*.26f);
+    rect(xx-ww*.5f,yy-hh*.35f,ww,hh*.7f,dark);rect(xx-ww*.38f,yy-hh*.5f,ww*.76f,hh, dark);
+    rect(xx-ww*.37f,yy-hh*.39f,ww*.68f,hh*.61f,mid);
+    rect(xx-ww*.28f,yy-hh*.38f,ww*.45f,Math.max(2,hh*.20f),light);
+    rect(xx-ww*.32f,yy-hh*.08f,Math.max(2,ww*.12f),Math.max(2,hh*.16f),light);
    }
-   // distant ruined keep: lower contrast than the foreground, and parallax independent of the playable terrain
-   float q=410-camX*.22f,yy=bottom-vh*.31f;int far=0xff779497;
-   rect(q,yy-48,65,50,far);rect(q-7,yy-65,23,65,far);rect(q+51,yy-73,22,73,far);
-   for(int k=0;k<3;k++){rect(q-7+k*8,yy-70,5,7,far);rect(q+51+k*8,yy-78,5,7,far);}
-   rect(q+27,yy-32,8,13,0xff88a4a7);
-   for(int layer=0;layer<2;layer++){int col=layer==0?0xff66888a:0xff436a6d;float base=bottom-vh*(layer==0?.10f:.015f);
-    for(int i=-3;i<42;i++){int h=hash(i+layer*81);float x=i*(layer==0?29:35)-camX*(layer==0?.30f:.45f),th=30+(h&31)+(layer*11);
-     rect(x-1,base-th,3,th,col);for(int k=0;k<4;k++){float ww=6+k*7;rect(x-ww/2,base-th+k*th*.18f,ww,th*.22f,col);}rect(x-4,base-9,8,14,col);}
-   }
-   rect(0,bottom-3,W,3,0xff436a6d);
   }
   void tree(float x,float y,int variant){
-   int seed=hash((int)x),h=65+(seed&31);int dark=variant==0?0xff294b3d:0xff36573f,mid=variant==0?0xff3c6550:0xff56764b,light=variant==0?0xff66885d:0xff7e985b;
-   rect(x-4,y-h,8,h,0xff514337);rect(x-2,y-h,3,h,0xff8b7050);rect(x-10,y-5,20,5,0xff5b5038);
-   if(variant==0){for(int k=0;k<5;k++){float yy=y-h-25+k*12,w=12+k*10;polygon(dark,x,yy-12,x-w/2,yy+13,x+w/2,yy+13);rect(x-w/2+5,yy+6,w*.43f,3,mid);rect(x-3,yy-2,4,5,light);}}
-   else{for(int k=0;k<7;k++){int z=hash(seed+k*31);float xx=x+((z&31)-15),yy=y-h-15+((z>>>5)&27);rect(xx-13,yy,26,17,dark);rect(xx-10,yy-5,21,13,mid);rect(xx-7,yy-4,11,5,light);}}
+   int seed=hash((int)x),h=62+(seed&39);
+   float sway=wind(x)*1.8f;
+   int dark=variant==0?0xff244d40:0xff36543b,mid=variant==0?0xff3d7254:0xff577e43,light=variant==0?0xff629369:0xff87a55b;
+   polygon(0xff453c31,x-5,y,x+5,y,x+3+sway*.65f,y-h,x-3+sway*.65f,y-h);
+   polygon(0xff896b48,x-2,y-2,x+1,y-2,x+sway*.65f,y-h,x-2+sway*.65f,y-h);
+   rect(x-10,y-4,9,4,0xff554b35);rect(x+3,y-3,8,3,0xff554b35);
+   if(variant==0){for(int k=0;k<5;k++){float yy=y-h-22+k*12,w=15+k*10,xx=x+sway*(1-k*.14f);polygon(dark,xx,yy-17,xx-w*.52f,yy+13,xx+w*.52f,yy+13);polygon(mid,xx,yy-13,xx-w*.41f,yy+8,xx+w*.27f,yy+8);rect(xx-w*.31f,yy+4,w*.35f,3,light);rect(xx-2,yy-7,3,5,light);}}
+   else{
+    polygon(0xff674c35,x,y-h*.42f,x-19+sway,y-h+10,x-16+sway,y-h+5,x+3,y-h*.50f);
+    polygon(0xff674c35,x,y-h*.58f,x+18+sway,y-h-3,x+15+sway,y-h-8,x-3,y-h*.66f);
+    leafCluster(x-16+sway,y-h+1,36,39,seed+19,dark,mid,light);
+    leafCluster(x+15+sway,y-h+2,37,35,seed+71,dark,mid,light);
+    leafCluster(x+sway*1.3f,y-h-20,48,38,seed+101,dark,mid,light);
+   }
   }
-  void grass(int i){if(world.ground[i]!=world.originalGround[i])return;float x=i*T,y=world.floor(x+12);int seed=hash(i*79);for(int k=0;k<3;k++){int a=hash(seed+k*11);float xx=x+3+k*7;int h=3+(a&5);rect(xx,y-h,2,h,0xff718d49);rect(xx-2,y-h+1,2,3,0xff4d733c);rect(xx+2,y-h-1,2,4,0xff9bb665);}
-   if((seed&7)==0){rect(x+10,y-10,2,9,0xff78964b);rect(x+8,y-12,6,3,0xffdfc16a);}
-   if((seed&15)==3){rect(x+4,y-4,9,4,0xff6c7164);rect(x+6,y-6,6,3,0xffa1a18a);}
+  void grass(int i){if(world.ground[i]!=world.originalGround[i])return;float x=i*T,y=world.floor(x+12);int seed=hash(i*79);
+   for(int k=0;k<6;k++){int a=hash(seed+k*11);float xx=x+2+k*4,h=3+(a&7),bend=wind(xx)*(.32f+h*.12f);int co=k%3==0?0xffa3bd6c:k%3==1?0xff638c49:0xff7ca253;
+    polygon(co,xx-1,y+1,xx+1,y+1,xx+bend*.55f+1,y-h*.55f,xx+bend,y-h,xx+bend*.55f-1,y-h*.55f);}
+   if((seed&7)==0){float bend=wind(x)*1.5f;polygon(0xff7e9f56,x+10,y,x+12,y,x+11+bend,y-12,x+9+bend,y-12);rect(x+7+bend,y-14,6,3,0xffd9ba75);rect(x+9+bend,y-15,2,2,0xfff0d998);}
+   if((seed&15)==3){rect(x+4,y-4,9,4,0xff626f61);rect(x+6,y-6,6,3,0xffa2a795);}
   }
-  void bush(float x,float y){rect(x-11,y-6,23,6,0xff3d6145);rect(x-8,y-12,15,9,0xff52794c);rect(x-4,y-15,9,8,0xff729351);rect(x-6,y-11,4,2,0xffa3b569);}
+  void bush(float x,float y){float d=wind(x)*.7f;leafCluster(x+d,y-8,30,17,hash((int)x)+9,0xff315c40,0xff537a49,0xff8da85b);}
+  void driftingLeaves(int from,int to){
+   // Analytic particles: no growing arrays, no physics writes, and stable world coordinates.
+   for(int i=0;i<54;i++){float phase=noise(3000+i*13),t=visualTime*(.13f+noise(5000+i)*.10f)+phase;float f=t-(float)Math.floor(t);
+    float x=((noise(i*31+771)*WIDTH+visualTime*(9+noise(i+51)*9))%WIDTH+WIDTH)%WIDTH;
+    x+=wave(visualTime*1.7f+i)*11;int col=world.col(x);if(col<from||col>=to||col<0||col>=N)continue;
+    float y=world.floor(x)-100+f*97+wave(visualTime*2.1f+i*3)*6;if(world.at(col,world.row(y))!=0)continue;
+    float alpha=Math.min(1,Math.min(f*9,(1-f)*9));int color=((int)(alpha*210)<<24)|(i%4==0?0xd4bb70:i%4==1?0x9ab963:0x688f4e);
+    float width=2+Math.abs(wave(visualTime*4+i))*3;
+    c.save();c.translate(x,y);c.rotate(visualTime*75+i*71);rect(-width*.5f,-1,width,2,color);rect(0,-2,1,1,color);c.restore();
+   }
+   for(int i=0;i<12;i++){float x=(noise(i+809)*WIDTH+visualTime*18)%WIDTH;if(x<from*T||x>to*T)continue;float y=world.floor(x)-35-noise(i+891)*65;float a=wave(visualTime*1.2f+i);if(a>.55f)rect(x,y,7+noise(i+981)*11,1,0x339ed0aa);}
+  }
   void tile(int i,int j,int type){float x=i*T,y=j*T;
    if(type==EARTH){boolean surface=j==world.ground[i];int h=hash(i*57+j*117);int shade=j-world.ground[i];int dirt=shade<2?0xff72543b:shade<4?0xff614837:0xff4f4035;
     rect(x,y,T,T,dirt);for(int k=0;k<4;k++){int v=hash(h+k*17);float xx=x+((v>>>5)&15),yy=y+((v>>>12)&15);rect(xx,yy,2+(v&3),2,shade<2?0xff94704b:0xff75604c);}
@@ -101,8 +175,8 @@ public class MainActivity extends Activity {
    int max=type==WOOD?48:100;if(type==WOOD&&world.hp[i][j]<max*.7){rect(x+9,y+5,2,7,0xff4d4140);rect(x+11,y+11,5,2,0xff4d4140);if(world.hp[i][j]<max*.35){rect(x+15,y+13,2,8,0xff4d4140);rect(x+5,y+19,10,2,0xff4d4140);}}
   }
   void flag(float x,float y,int team){int col=teamColor(team);rect(x-2,y,4,43,0xff493d31);rect(x-1,y,1,43,0xffbc9a6b);rect(x-3,y-3,6,4,0xffd5b375);
-   for(int k=0;k<16;k++){float dy=(float)Math.sin(world.time*4.7-k*.39)*3;int h=18-(k>10?k-10:0);rect(x+2+k*3,y+3+dy,3,h,col);if(k<15)rect(x+2+k*3,y+3+dy,3,2,0xff000000|((col&0xfefefe)>>>1));}
-   float d=(float)Math.sin(world.time*4.7-2.8)*3;rect(x+18,y+9+d,9,2,0xfff0dfb5);rect(x+21,y+6+d,3,8,0xfff0dfb5);
+   for(int k=0;k<16;k++){float dy=wave(visualTime*4.3f-k*.40f+x*.019f)*(1.2f+k*.23f)+wind(x)*k*.10f;int h=18-(k>10?k-10:0);rect(x+2+k*3,y+3+dy,3,h,col);if(k<15)rect(x+2+k*3,y+3+dy,3,2,0xff000000|((col&0xfefefe)>>>1));}
+   float d=wave(visualTime*4.3f-2.8f+x*.019f)*2.8f+wind(x)*.7f;rect(x+18,y+9+d,9,2,0xfff0dfb5);rect(x+21,y+6+d,3,8,0xfff0dfb5);
   }
   void torch(float x,float y){rect(x-2,y-3,4,13,0xff4f3826);rect(x-4,y-4,8,3,0xff9a7044);int h=7+(int)(Math.sin(world.time*14+x)*2);rect(x-3,y-5-h,6,h,0xffc67d32);rect(x-1,y-3-h,3,h-1,0xffffda85);}
   void castleTower(float x,float y,int width,int h,int team,int level){
@@ -195,7 +269,7 @@ public class MainActivity extends Activity {
    castleBackdrop(1);castleBackdrop(-1);
    for(int i=from;i<to;i++)for(int j=world.originalGround[i];j<R;j++)if(world.at(i,j)==0){float x=i*T,y=j*T;rect(x,y,T,T,0xff45362c);int h=hash(i*157+j*89);for(int n=0;n<5;n++){int q=hash(h+n*29);rect(x+((q>>>4)&19),y+((q>>>10)&19),2+(q&3),2,0xff624a36);}if(world.at(i,j-1)!=0)rect(x,y,T,4,0xff352b24);if(world.at(i-1,j)!=0)rect(x,y,3,T,0xff55402d);}
    for(int i=from;i<to;i++)for(int j=Math.max(0,(int)(camY/T)-1);j<Math.min(R,(int)((camY+(bottom-top)/zoom)/T)+2);j++)if(world.tile[i][j]!=0)tile(i,j,world.tile[i][j]);
-   for(int i=from;i<to;i++)grass(i);core(1);core(-1);for(Post o:world.posts)outpost(o);knightArt.corpses(c,world.time);for(Unit u:world.units)if(u.x>=camX-40&&u.x<=camX+W/zoom+40)unit(u);
+   for(int i=from;i<to;i++)grass(i);driftingLeaves(from,to);core(1);core(-1);for(Post o:world.posts)outpost(o);knightArt.corpses(c,world.time);for(Unit u:world.units)if(u.x>=camX-40&&u.x<=camX+W/zoom+40)unit(u);
    for(Debris d:world.debris){c.save();c.translate(d.x,d.y);c.rotate(d.angle);rect(-10,-10,20,20,d.type==WOOD?0xffa46b3c:0xff929ba2);rect(-9,-9,18,3,0xffd2c2ac);c.restore();}
    for(Rubble d:world.rubble){c.save();c.translate(d.x,d.y);c.rotate(d.angle);int co=d.type==WOOD?0xffa77743:d.type==STONE?0xff969e97:0xff96704b;rect(-d.size*.5f,-d.size*.5f,d.size,d.type==WOOD?Math.max(2,d.size*.55f):d.size,0xff55412f);rect(-d.size*.5f,-d.size*.5f,Math.max(1,d.size-1),Math.max(1,d.size*.55f),co);c.restore();}
    for(Fire f:world.fires){float x=f.post==null?f.i*T+12:f.post.x()+(f.panel%2==0?-43:43),y=f.post==null?f.j*T+12:world.panelY(f.post,f.panel/2)-12;
@@ -234,7 +308,7 @@ public class MainActivity extends Activity {
    if(world.player.hp<=0&&world.outcome==0){float cy=(top+bottom)/2;rect(W/2f-105,cy-25,210,50,0xdd22333d);centered("Возрождение "+Math.max(0,(int)Math.ceil(world.playerRespawn))+" с",W/2f,cy+5,16,0xfff3d7a0);}
    if(world.outcome!=0){float yy=(bottom+top)/2-60;rect(0,top,W,bottom-top,0x8a13202c);rect(W/2f-145,yy,290,120,0xff253b49);centered(world.outcome==1?"ПОБЕДА!":"КРЕПОСТЬ ПАЛА",W/2f,yy+36,22,0xffffd480);centered("Побеждено врагов: "+world.kills,W/2f,yy+62,14,0xffe4eadf);centered("Коснись экрана для новой битвы",W/2f,yy+93,12,0xffe4eadf);}
   }
-  protected void onDraw(Canvas out){if(bitmap==null||paused)return;long now=System.nanoTime();float dt=last==0?0:Math.min(.10f,(now-last)/1e9f);last=now;acc+=dt;
+  protected void onDraw(Canvas out){if(bitmap==null||paused)return;long now=System.nanoTime();float dt=last==0?0:Math.min(.10f,(now-last)/1e9f);last=now;acc+=dt;visualTime+=dt;
    world.playerAttack=false;world.playerGuard=down(5);
    while(acc>=1f/60){world.step(1f/60,movement(),down(3));knightArt.update(world);acc-=1f/60;}
    for(int i=0;i<world.sounds.length;i++)if(world.sounds[i]!=0){audio.play(i);world.sounds[i]=0;}
