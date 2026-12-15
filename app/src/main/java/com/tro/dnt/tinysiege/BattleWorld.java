@@ -66,7 +66,7 @@ final class BattleWorld {
   }
   brokenWood=brokenEarth=brokenStone=bombsUsed=healed=climbs=excavations=0;bombs.clear();blasts.clear();fires.clear();rubble.clear();fxRng.setSeed(773);aimLocked=highArc=false;terrainRng.setSeed(9021);units.clear();arrows.clear();arrowsFired=arrowHits=parries=counterHits=chargedHits=volleys=airHits=slams=0;tacticsClock=0;player.archer=false;debris.clear();sparks.clear();blood.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(49,"Перевал"));posts.add(new Post(78,"Восточный форт"));
   for(Post p:posts){int base=originalGround[p.col];for(int i=p.col-2;i<=p.col+2;i++){int old=originalGround[i];if(old<base)for(int j=old;j<base;j++)clear(i,j);else for(int j=base;j<old;j++)put(i,j,EARTH,0);ground[i]=originalGround[i]=base;}}
-  for(int i=0;i<N;i++){if(protectedGround(i)){put(i,originalGround[i],STONE,0);}for(int j=originalGround[i]+1;j<originalGround[i]+DIG_LIMIT;j++)if(footing(i,j))put(i,j,STONE,0);for(int j=originalGround[i]+DIG_LIMIT;j<R;j++)put(i,j,STONE,0);}
+  for(int i=0;i<N;i++){if(protectedGround(i)){put(i,originalGround[i],STONE,0);}for(int j=originalGround[i];j<originalGround[i]+DIG_LIMIT;j++)if(footing(i,j))put(i,j,STONE,0);for(int j=originalGround[i]+DIG_LIMIT;j<R;j++)put(i,j,STONE,0);}
   fort(3,1);fort(N-10,-1);placeUnit(player,11*T+12);player.level=1;player.coins=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;
   gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Возьми аванпосты и штурмуй крепость!");
  }
@@ -124,7 +124,13 @@ final class BattleWorld {
  void emit(int k){sounds[k]=1;}
  void dust(float x,float y,int color,int count){for(int i=0;i<count&&sparks.size()<240;i++)sparks.add(new Spark(x,y,(rng.nextFloat()-.5f)*145,-30-rng.nextFloat()*100,color,.25f+rng.nextFloat()*.35f));}
  boolean protectedGround(int i){if(i>=3&&i<=9||i>=N-10&&i<=N-4)return true;for(Post p:posts)if(Math.abs(i-p.col)<=2)return true;return false;}
- boolean footing(int i,int j){if(!valid(i,j)||j<originalGround[i]||j>=originalGround[i]+DIG_LIMIT)return false;for(Post p:posts)if(Math.abs(i-p.col)<=1)return true;return false;}
+ boolean footing(int i,int j){
+  if(!valid(i,j)||j<originalGround[i]||j>=originalGround[i]+DIG_LIMIT)return false;
+  float x=i+.5f;
+  for(Post p:posts){int depth=j-originalGround[p.col];if(depth>=0&&depth<DIG_LIMIT&&Math.abs(x-(p.col+.5f))<=2.1f+depth*.45f)return true;}
+  for(int team:new int[]{1,-1}){float center=coreX(team)/T;int depth=j-originalGround[(int)center];if(depth>=0&&depth<DIG_LIMIT&&Math.abs(x-center)<=2.9f+depth*.45f)return true;}
+  return false;
+ }
  boolean withinDigDepth(int i,int j){return valid(i,j)&&j<originalGround[i]+DIG_LIMIT&&!footing(i,j);}
  boolean diggable(int i,int j){
   if(!withinDigDepth(i,j)||at(i,j)!=EARTH)return false;
