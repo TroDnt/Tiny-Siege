@@ -26,14 +26,14 @@ public class MainActivity extends Activity {
    if(portrait){W=360;H=Math.round(360f*h/w);}else{H=360;W=Math.round(360f*w/h);}
    if(bitmap!=null)bitmap.recycle();bitmap=Bitmap.createBitmap(W*2,H*2,Bitmap.Config.ARGB_8888);c=new Canvas(bitmap);c.scale(2,2);clearControls();layout();camera(1);}
   void clearControls(){held.clear();stickId=-1;stickDirection=0;stickKnob=0;aimId=-1;fieldAim=false;world.cancelPlayerCharge();}
-  void layout(){bottom=H-(portrait?115:100);float y=bottom+37;
+  void layout(){bottom=H-(portrait?101:86);float y=bottom+37;
    buttons[0].set(8,H-62,62,H-8);buttons[1].set(67,H-62,121,H-8);
    buttons[2].set(W-61,H-61,W-9,H-9);
    buttons[4].set(W-181,H-61,W-129,H-9);
    buttons[3].set(W-124,H-64,W-66,H-6);
-   buttons[5].set(W-136,bottom+17,W-73,bottom+34);buttons[6].set(W-69,bottom+17,W-8,bottom+34);
+   buttons[5].set(W-136,bottom+3,W-73,bottom+20);buttons[6].set(W-69,bottom+3,W-8,bottom+20);
    buttons[7].set(W-50,5,W-5,28);buttons[8].set(W-102,5,W-54,28);buttons[9].set(W-153,5,W-106,28);
-   buttons[10].set(8,top+38,124,top+61);buttons[11].set(W-211,bottom+17,W-140,bottom+34);buttons[12].set(W/2f-34,top+38,W/2f+34,top+61);
+   buttons[10].set(8,top+38,124,top+61);buttons[11].set(W-211,bottom+3,W-140,bottom+20);buttons[12].set(W/2f-34,top+38,W/2f+34,top+61);
    stickX=65;stickY=H-35;stickOrigin=stickX;stickKnob=0;zoom=portrait?.94f:.84f;
   }
   int movement(){return controlMode==1?stickDirection:(down(2)?1:0)-(down(1)?1:0);}
@@ -298,12 +298,9 @@ public class MainActivity extends Activity {
   void hud(){rect(0,0,W,top,0xff203342);rect(0,top-2,W,2,0xff7b9a96);
    text("TINY SIEGE",8,19,14,0xfff1e3c5);text("Казна "+(int)world.gold,portrait?111:140,19,13,0xffffd382);button(7,"Заново",false);button(8,audio.muted?"Звук -":"Звук +",!audio.muted);button(9,controlMode==0?"Упр. A":"Упр. B",false);
    float bw=(W-25)/2f;text("Синие "+Math.max(0,world.blue)+" • ур."+world.blueLevel,8,36,11,0xffa6d7fa);text("Красные "+Math.max(0,world.red)+" • ур."+world.redLevel,W/2f+4,36,11,0xffffb3a5);rect(8,40,bw,6,0xff14242e);rect(8,40,bw*Math.max(0,world.blue)/world.maxCore(1),6,0xff4a9fdb);rect(W/2f+4,40,bw,6,0xff14242e);rect(W/2f+4,40,bw*Math.max(0,world.red)/world.maxCore(-1),6,0xffd96956);
-   rect(0,bottom,W,H-bottom,0xff20303c);float mx=8,my=bottom+5,mw=W-16;rect(mx,my,mw,13,0xff111f2a);
-   for(int i=0;i<N;i++){float sx=mx+mw*i/N,hh=3+(20-world.ground[i])*1.1f;rect(sx,my+13-hh,mw/N+1,hh,0xff62785c);}
-   rect(mx+mw*world.coreX(1)/WIDTH,my,5,9,0xff5cb0ee);rect(mx+mw*world.coreX(-1)/WIDTH,my,5,9,0xffe27765);for(Unit u:world.units)rect(mx+mw*u.x/WIDTH,my+(u.archer?0:4),2,4,u.team==1?0xffa0cfff:0xffff9a86);rect(mx+mw*world.player.x/WIDTH,my,3,12,0xffffd071);
-   for(Post o:world.posts){float px=mx+mw*o.x()/WIDTH;rect(px-2,my,5,11,teamColor(o.team));}
+   rect(0,bottom,W,H-bottom,0xff20303c);
    int owned=0;for(Post o:world.posts)if(o.team==1)owned++;
-   String status="Форты "+owned+"/"+world.posts.size()+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+31,11,0xffe0e6db);
+   String status="Форты "+owned+"/"+world.posts.size()+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+16,11,0xffe0e6db);
    String personal="HP "+world.player.hp+"/"+world.player.maxHp()+"  •  Опыт "+world.player.xp+"  •  Личное золото "+world.player.coins+"  •  Ур. "+world.player.level;
    rect(0,top,W,20,0xb020303c);text(personal,8,top+14,11,0xfff3d9a1);
    if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+34,12,0xffffd987);
@@ -320,6 +317,7 @@ public class MainActivity extends Activity {
    world.playerAttack=false;world.playerGuard=down(5);
    while(acc>=1f/60){world.step(1f/60,movement(),down(3));knightArt.update(world);acc-=1f/60;}
    for(int i=0;i<world.sounds.length;i++)if(world.sounds[i]!=0){audio.play(i);world.sounds[i]=0;}
+   audio.battleVoices(world);
    camera(Math.min(1,dt*9));shakeX=(float)Math.sin(now*.000000073)*world.shake;scene();hud();
    scale=Math.min(getWidth()/(float)W,getHeight()/(float)H);ox=(getWidth()-W*scale)/2;oy=(getHeight()-H*scale)/2;out.drawColor(0xff13202a);p.setFilterBitmap(false);out.drawBitmap(bitmap,null,new RectF(ox,oy,ox+W*scale,oy+H*scale),p);postInvalidateOnAnimation();
   }
@@ -328,7 +326,7 @@ public class MainActivity extends Activity {
    if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP){int key=held.get(id);held.delete(id);if(id==aimId){dragAim((e.getX(idx)-ox)/scale,(e.getY(idx)-oy)/scale);aimId=-1;fieldAim=false;world.releasePlayerCharge();}else if(key==4)world.releasePlayerCharge();if(id==stickId){stickId=-1;stickDirection=0;stickKnob=0;}return true;}
    if(action==MotionEvent.ACTION_MOVE){for(int i=0;i<e.getPointerCount();i++){int pid=e.getPointerId(i);float x=(e.getX(i)-ox)/scale;if(pid==aimId)dragAim(x,(e.getY(i)-oy)/scale);else if(pid==stickId)updateStick(x);else if(controlMode==0&&(held.get(pid)==1||held.get(pid)==2))held.put(pid,x<69?1:2);}return true;}
    if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){float a=(e.getX(idx)-ox)/scale,b=(e.getY(idx)-oy)/scale;if(world.outcome!=0){reset();return true;}
-    if(controlMode==1&&a>=4&&a<=145&&b>=bottom+35&&b<=H&&stickId==-1){stickId=id;stickOrigin=clamp(a,34,112);updateStick(a);return true;}
+    if(controlMode==1&&a>=4&&a<=145&&b>=bottom+21&&b<=H&&stickId==-1){stickId=id;stickOrigin=clamp(a,34,112);updateStick(a);return true;}
     for(int i=0;i<buttons.length;i++)if(buttons[i].contains(a,b)){
      if(i==11){if(!world.throwBomb(world.player))world.message("Нет бомбы или перезарядка");return true;}
      if(i==12){if(world.shopNear(world.player)&&world.player.bombs<BOMB_MAX){if(!world.buyBomb(world.player))world.message("Нужно 20 золота");return true;}continue;}
