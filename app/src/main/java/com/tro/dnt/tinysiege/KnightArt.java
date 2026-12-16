@@ -44,41 +44,32 @@ final class KnightArt {
  }
  void frame(Canvas c,int team,boolean archer,int index,float x,float y,int face){
   c.save();c.translate(x,y);c.scale(face<0?-1.16f:1.16f,1.16f);
-  if(index==1||index==2){
-   // Fixed upper body and weapon, only the legs change pose. No second full sprite.
-   int bob=index==1?0:-1;
-   if(archer){
-    region(c,team,true,index,0,27,25,36,0,0);
-    region(c,team,true,1,0,0,44,28,0,bob);
-    region(c,team,true,1,25,27,44,36,0,bob);
-   }else{
-    region(c,team,false,index,0,27,44,36,0,0);
-    region(c,team,false,1,0,0,44,28,0,bob);
-    shield(c,team,0,0);
-   }
-  }else if(index==3&&!archer){
-   // The shield moves seven pixels up and two forward, covering the visor and chest.
-   region(c,team,false,1,0,0,44,36,-1,0);
-   shield(c,team,2,-7);
-  }else{
-   int offset=!archer&&index==5?2:0;region(c,team,archer,index,0,0,W,H,offset,0);
-  }
+  // One aligned sprite per frame, avoiding duplicated shields, limbs and bows.
+  if(index==3&&!archer){
+   region(c,team,false,3,0,0,W,H,0,0);
+  }else region(c,team,archer,index,0,0,W,H,0,0);
   c.restore();
  }
  void draw(Canvas c,Unit u,float time){
   boolean walking=Math.abs(u.vx)>4||u.climbing;int index=0;
-  if(u.stun>0)index=6;
-  else if(!u.archer&&u.guard>0)index=3;
-  else if(u.flash>0)index=6;
-  else if(u.archer){if(u.charging)index=u.charge>=CHARGE_TIME?4:3;else if(u.windup>0)index=u.windup>.18f?3:4;else if(u.shootFlash>0)index=5;else if(walking)index=1+((int)(u.walk/13)&1);}
-  else if(u.slamming||u.slamFlash>0)index=5;
-  else if(u.dash>0)index=5;
-  else if(u.charging||u.windup>0)index=4;
-  else if(u.slashFlash>0)index=5;
-  else if(u.repair>0)index=4;
-  else if(walking)index=1+((int)(u.walk/13)&1);
-  // Recoil has one pose, not repeated hit/idle flicker.
-  c.save();if(u.slamming){c.rotate(u.face*28,u.x,u.y-15);}else if(u.dash>0){c.rotate(u.face*15,u.x,u.y-10);}else if(u.charging&&!u.archer){c.translate(0,2);c.rotate(-u.face*9,u.x,u.y-10);}
+  float stride=u.walk/17f,bob=0,tilt=0,shift=0,stretch=1;
+  if(u.stun>0){index=6;tilt=-u.face*10;}
+  else if(!u.archer&&u.guard>0){index=3;tilt=-u.face*5;}
+  else if(u.flash>0){index=6;tilt=-u.face*6;}
+  else if(u.archer){
+   if(u.charging){index=u.charge>=CHARGE_TIME*.55f?4:3;tilt=-u.face*3*Math.min(1,u.charge/CHARGE_TIME);}
+   else if(u.windup>0){index=u.windup>.18f?3:4;tilt=-u.face*3;}
+   else if(u.shootFlash>0){index=5;shift=-u.face*3*Math.min(1,u.shootFlash/.18f);tilt=-u.face*7*u.shootFlash/.18f;}
+   else if(!u.grounded&&!u.climbing){index=2;tilt=u.face*(u.vy<0?5:-5);}
+   else if(walking){index=1+((int)stride&1);bob=-(float)Math.abs(Math.sin(stride*Math.PI))*1.6f;tilt=u.face*4;}
+  }else if(u.slamming||u.slamFlash>0){index=5;tilt=u.face*(u.slamming?28:10*u.slamFlash/.32f);if(!u.slamming)stretch=.90f+.10f*(1-u.slamFlash/.32f);}
+  else if(u.dash>0){index=5;tilt=u.face*17;shift=u.face*2;}
+  else if(u.charging||u.windup>0){index=4;float q=u.charging?Math.min(1,u.charge/CHARGE_TIME):Math.min(1,1-u.windup/SWORD_WINDUP);tilt=-u.face*(4+10*q);bob=q*1.5f;}
+  else if(u.slashFlash>0){index=5;tilt=u.face*14*Math.min(1,u.slashFlash/.18f);shift=u.face*2;}
+  else if(!u.grounded&&!u.climbing){index=2;tilt=u.face*(u.vy<0?7:-6);}
+  else if(walking){index=1+((int)stride&1);bob=-(float)Math.abs(Math.sin(stride*Math.PI))*1.6f;tilt=u.face*5;}
+  else {stretch=1+.016f*(float)Math.sin(time*3+u.x*.02f);}
+  c.save();c.translate(shift,bob);c.rotate(tilt,u.x,u.y-13);c.scale(1,stretch,u.x,u.y);
   frame(c,u.team,u.archer,index,u.x,u.y,u.face);c.restore();
  }
  void corpses(Canvas c,float time){for(Fall f:fallen){float t=time-f.born;paint.setAlpha((int)(255*Math.max(0,Math.min(1,(1.8f-t)/.4f))));frame(c,f.team,f.archer,t<.22f?7:8,f.x,f.y,f.face);paint.setAlpha(255);}}
