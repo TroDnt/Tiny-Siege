@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
    }
    float label=o.ruins?y-35:roof-52;flag(x+23,label,o.team);rect(x-25,label-12,50,4,0xff27363b);rect(x-25,label-12,50*world.integrity(o),4,0xffd2a66a);
    if(o.capturing!=0){rect(x-30,label-20,60,5,0xff293438);rect(x-30,label-20,60*o.progress,5,teamColor(o.capturing));}
-   centered(o.name+(o.ruins?" • руины":" • ур. "+o.level),x,label-25,11,0xffe5e1d0);
+   centered(o.name+" • "+o.health+"/"+o.maxHealth()+" HP",x,label-25,11,0xffe5e1d0);centered("Ур. "+o.level,x,label-38,10,0xffcbd3ca);
   }
   void aimPreview(){Unit u=world.player;if(!u.archer||u.hp<=0||(!world.aimLocked&&!u.charging))return;
    float[] a=world.manualTrajectory(u);int color=u.charging&&u.charge>=CHARGE_TIME?0xffa4f4d0:0xfff8e6ab;
@@ -315,8 +315,8 @@ public class MainActivity extends Activity {
    text("TINY SIEGE",8,19,14,0xfff1e3c5);text("Казна "+(int)world.gold,portrait?111:140,19,13,0xffffd382);button(7,"Заново",false);button(8,audio.muted?"Звук -":"Звук +",!audio.muted);button(9,controlMode==0?"Упр. A":"Упр. B",false);
    float bw=(W-25)/2f;text("Синие "+Math.max(0,world.blue)+" • ур."+world.blueLevel,8,36,11,0xffa6d7fa);text("Красные "+Math.max(0,world.red)+" • ур."+world.redLevel,W/2f+4,36,11,0xffffb3a5);rect(8,40,bw,6,0xff14242e);rect(8,40,bw*Math.max(0,world.blue)/world.maxCore(1),6,0xff4a9fdb);rect(W/2f+4,40,bw,6,0xff14242e);rect(W/2f+4,40,bw*Math.max(0,world.red)/world.maxCore(-1),6,0xffd96956);
    rect(0,bottom,W,H-bottom,0xff20303c);
-   int owned=0,enemy=0;for(Post o:world.posts)if(!o.ruins){if(o.team==1)owned++;else if(o.team==-1)enemy++;}
-   String status= "Форты "+owned+":"+enemy+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+16,11,0xffe0e6db);
+   int owned=0,enemy=0,neutral=0;for(Post o:world.posts)if(!o.ruins){if(o.team==1)owned++;else if(o.team==-1)enemy++;else neutral++;}
+   String status=  "Форты "+owned+":"+neutral+":"+enemy+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+16,11,0xffe0e6db);
    String personal="HP "+world.player.hp+"/"+world.player.maxHp()+"  •  Личное золото "+world.player.coins+"  •  Ур. "+world.player.level;
    rect(0,top,W,20,0xb020303c);text(personal,8,top+14,11,0xfff3d9a1);
    if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+34,12,0xffffd987);
