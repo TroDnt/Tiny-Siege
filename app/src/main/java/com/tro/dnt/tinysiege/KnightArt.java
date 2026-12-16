@@ -91,13 +91,13 @@ final class KnightArt {
    else if(u.windup>0)index=u.windup>.18f?3:4;
    else if(u.shootFlash>0)index=5;
    else if(!u.grounded&&!u.climbing)index=2;
-   else if(walking){runFrame(c,u,(int)(u.walk/4.5f));c.restore();return;}
+   else if(walking){runFrame(c,u,(int)(u.walk/11f));c.restore();return;}
   }else if(u.slamming||u.slamFlash>0||u.dash>0)index=5;
   else if(u.charging||u.windup>0)index=4;
   else if(u.slashFlash>0)index=5;
   else if(!u.grounded&&!u.climbing)index=2;
-  else if(walking){runFrame(c,u,(int)(u.walk/4.5f));c.restore();return;}
-  region(c,u.team,u.archer,index,0,0,W,H,0,0);c.restore();
+  else if(walking){runFrame(c,u,(int)(u.walk/11f));c.restore();return;}
+  if(index==0){int breath=(int)((time*1.65f+u.x*.007f)%4);int dy=breath==1||breath==2?-1:0;region(c,u.team,u.archer,0,0,25,W,H,0,0);region(c,u.team,u.archer,0,0,0,W,25,0,dy);if(dy<0)region(c,u.team,u.archer,0,12,24,24,26,0,0);}else region(c,u.team,u.archer,index,0,0,W,H,0,0);c.restore();
  }
  void corpses(Canvas c,float time){for(Fall f:fallen){float t=time-f.born;paint.setAlpha((int)(255*Math.max(0,Math.min(1,(1.8f-t)/.4f))));frame(c,f.team,f.archer,t<.22f?7:8,f.x,f.y,f.face);paint.setAlpha(255);}}
 }
