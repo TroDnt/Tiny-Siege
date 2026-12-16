@@ -233,6 +233,12 @@ public class MainActivity extends Activity {
   void cracks(float x,float y,float w,float h,int n){if(n<=0)return;int dark=0xff353e38;rect(x+w*.48f,y+2,2,h*.27f,dark);rect(x+w*.36f,y+h*.26f,w*.16f,2,dark);rect(x+w*.36f,y+h*.26f,2,h*.30f,dark);if(n>=2){rect(x+w*.36f,y+h*.55f,w*.28f,2,dark);rect(x+w*.62f,y+h*.55f,2,h*.40f,dark);}if(n>=3){rect(x+1,y+h*.38f,w*.37f,2,dark);rect(x+w*.72f,y+h*.25f,w*.25f,2,dark);}if(n>=4){rect(x+1,y+1,w*.22f,4,dark);rect(x+w*.75f,y+h-5,w*.23f,4,dark);}}
   void ironGate(float x,float y,float h,float open,int health,int max){if(health<=0)return;float top=y-h,visible=h*(1-open);if(visible<.5f)return;rect(x-9,top,18,h,0xff293735);rect(x-11,top-4,22,5,0xff8a9588);rect(x-8,top,16,visible,0xff46534f);for(int k=0;k<4;k++)rect(x-7+k*4,top,2,visible,0xff9aa79d);for(float yy=top+7;yy<top+visible;yy+=14)rect(x-8,yy,16,3,0xff69766f);if(health<max)cracks(x-8,top,16,Math.max(4,visible),(max-health)*5/max+1);}
   void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
+   if(o.ruins){
+    for(int k=0;k<11;k++){int h=hash(o.col*117+k*61);float xx=x-46+k*9,hh=5+(h&7);rect(xx,y-hh,9,hh,0xff444d47);rect(xx+1,y-hh+1,7,hh-2,0xff68756e);rect(xx+1,y-hh+1,6,2,0xff929b8e);}
+    for(int k=0;k<8;k++){float phase=(world.time*.38f+k/8f)%1f;float xx=x-12+k%3*12+(float)Math.sin(phase*5+k)*9+phase*12;float yy=y-9-phase*61;int alpha=(int)(105*(1-phase));int shade=(alpha<<24)|0x52605d;float size=5+phase*9;rect(xx-size/2,yy,size,size,shade);rect(xx-size/2+2,yy-3,size-3,3,shade);}
+    centered(o.name+" • разрушен",x,y-48,11,0xffbbb8aa);return;
+   }
+
    for(int k=0;k<o.stories()*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
     float xx=world.segmentX(o,seg)-10,yy=world.masonryY(o,k)-9;
     if(o.level==2&&k>=3&&seg%2==1){rect(xx,yy,20,4,0xff737e79);rect(xx,yy,4,18,0xff69766e);continue;}
@@ -309,8 +315,8 @@ public class MainActivity extends Activity {
    text("TINY SIEGE",8,19,14,0xfff1e3c5);text("Казна "+(int)world.gold,portrait?111:140,19,13,0xffffd382);button(7,"Заново",false);button(8,audio.muted?"Звук -":"Звук +",!audio.muted);button(9,controlMode==0?"Упр. A":"Упр. B",false);
    float bw=(W-25)/2f;text("Синие "+Math.max(0,world.blue)+" • ур."+world.blueLevel,8,36,11,0xffa6d7fa);text("Красные "+Math.max(0,world.red)+" • ур."+world.redLevel,W/2f+4,36,11,0xffffb3a5);rect(8,40,bw,6,0xff14242e);rect(8,40,bw*Math.max(0,world.blue)/world.maxCore(1),6,0xff4a9fdb);rect(W/2f+4,40,bw,6,0xff14242e);rect(W/2f+4,40,bw*Math.max(0,world.red)/world.maxCore(-1),6,0xffd96956);
    rect(0,bottom,W,H-bottom,0xff20303c);
-   int owned=0;for(Post o:world.posts)if(o.team==1)owned++;
-   String status="Форты "+owned+"/"+world.posts.size()+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+16,11,0xffe0e6db);
+   int owned=0,enemy=0;for(Post o:world.posts)if(!o.ruins){if(o.team==1)owned++;else if(o.team==-1)enemy++;}
+   String status= "Форты "+owned+":"+enemy+" • "+world.count(1)+":"+world.count(-1);text(status,8,bottom+16,11,0xffe0e6db);
    String personal="HP "+world.player.hp+"/"+world.player.maxHp()+"  •  Личное золото "+world.player.coins+"  •  Ур. "+world.player.level;
    rect(0,top,W,20,0xb020303c);text(personal,8,top+14,11,0xfff3d9a1);
    if(portrait&&world.noticeTime>0)text(world.notice.length()>48?world.notice.substring(0,48):world.notice,8,top+34,12,0xffffd987);
