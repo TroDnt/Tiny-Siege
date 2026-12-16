@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
    castleTower(x-52,y,35,h,team,level);castleTower(x+52,y,35,h,team,level);
    if(level>=2)castleTower(x,y,42,h+24,team,level);
    rect(x-24,y-50,48,50,0xff35413f);rect(x-18,y-57,36,10,0xff35413f);
-   flag(x-52,y-h-53,team);flag(x+52,y-h-53,team);for(int side=0;side<2;side++){int idx=world.castleIndex(team);ironGate(world.castleGateX(team,side),y,h,world.castleGateAnim[idx][side],world.castleGates[idx][side],200);}
+   flag(x-52,y-h-53,team);flag(x+52,y-h-53,team);for(int side=0;side<2;side++){int idx=world.castleIndex(team);ironGate(world.castleGateX(team,side),y,GATE_HEIGHT,world.castleGateAnim[idx][side],world.castleGates[idx][side],200);}
   }
   void core(int team){float x=world.coreX(team),y=world.coreY(team);int co=teamColor(team);
    rect(x-23,y-76,46,34,0xff303e3d);rect(x-20,y-73,40,30,co);polygon(co,x-20,y-43,x+20,y-43,x,y-34);rect(x-3,y-69,6,17,0xffecd7a1);rect(x-9,y-63,18,4,0xffecd7a1);
@@ -231,7 +231,7 @@ public class MainActivity extends Activity {
    polygon(0xffe1f5e2,x,y-37+bob,x-8,y-25+bob,x-4,y-15+bob,x+2,y-26+bob);
   }
   void cracks(float x,float y,float w,float h,int n){if(n<=0)return;int dark=0xff353e38;rect(x+w*.48f,y+2,2,h*.27f,dark);rect(x+w*.36f,y+h*.26f,w*.16f,2,dark);rect(x+w*.36f,y+h*.26f,2,h*.30f,dark);if(n>=2){rect(x+w*.36f,y+h*.55f,w*.28f,2,dark);rect(x+w*.62f,y+h*.55f,2,h*.40f,dark);}if(n>=3){rect(x+1,y+h*.38f,w*.37f,2,dark);rect(x+w*.72f,y+h*.25f,w*.25f,2,dark);}if(n>=4){rect(x+1,y+1,w*.22f,4,dark);rect(x+w*.75f,y+h-5,w*.23f,4,dark);}}
-  void ironGate(float x,float y,float h,float open,int health,int max){if(health<=0)return;float top=y-h,visible=h*(1-open);rect(x-9,top,18,h,0xff293735);rect(x-11,top-4,22,5,0xff8a9588);rect(x-8,top,16,visible,0xff46534f);for(int k=0;k<4;k++)rect(x-7+k*4,top,2,visible,0xff9aa79d);for(float yy=top+7;yy<top+visible;yy+=14)rect(x-8,yy,16,3,0xff69766f);if(health<max)cracks(x-8,top,16,Math.max(4,visible),(max-health)*5/max+1);}
+  void ironGate(float x,float y,float h,float open,int health,int max){if(health<=0)return;float top=y-h,visible=h*(1-open);if(visible<.5f)return;rect(x-9,top,18,h,0xff293735);rect(x-11,top-4,22,5,0xff8a9588);rect(x-8,top,16,visible,0xff46534f);for(int k=0;k<4;k++)rect(x-7+k*4,top,2,visible,0xff9aa79d);for(float yy=top+7;yy<top+visible;yy+=14)rect(x-8,yy,16,3,0xff69766f);if(health<max)cracks(x-8,top,16,Math.max(4,visible),(max-health)*5/max+1);}
   void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
    for(int k=0;k<o.stories()*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
     float xx=world.segmentX(o,seg)-10,yy=world.masonryY(o,k)-9;
@@ -241,7 +241,7 @@ public class MainActivity extends Activity {
    for(int k=0;k<o.stories();k++){float h=y-68-54*k;for(int seg=0;seg<5;seg++)if(o.floors[k][seg]){float xx=world.segmentX(o,seg)-10;rect(xx,h,20,7,0xff424b47);rect(xx+1,h,18,4,0xffa0aa9e);cracks(xx,h,20,7,(100-o.floorHp[k][seg]+19)/20);
     if(k==o.stories()-1&&seg%2==0){rect(xx+2,h-10,14,10,0xff737e79);rect(xx+2,h-10,14,2,0xffa0aa9e);}
    }}
-   if(!o.ruins){for(int side=0;side<2;side++)ironGate(world.gateX(o,side),y,y-roof+12,o.gateAnim[side],o.gate,o.maxGate());
+   if(!o.ruins){for(int side=0;side<2;side++){float gx=world.gateX(o,side);if(o.stories()>1&&o.masonry[3][side==0?0:4]){for(float yy=roof;yy<y-GATE_HEIGHT;yy+=14){float hh=Math.min(14,y-GATE_HEIGHT-yy);rect(gx-9,yy,18,hh,0xff65716b);rect(gx-8,yy+1,16,2,0xff899588);}}ironGate(gx,y,GATE_HEIGHT,o.gateAnim[side],o.gate,o.maxGate());}
     for(int side:new int[]{-1,1}){float lx=x+side*35;rect(lx-5,roof,2,y-roof,0xff68756e);rect(lx+3,roof,2,y-roof,0xffa0aa9e);for(float yy=roof+2;yy<y;yy+=10)rect(lx-5,yy,10,2,0xffa0aa9e);torch(x+side*30,y-39);}
     if(o.team!=0){rect(x-10,y-18,20,14,0xff344b3b);rect(x-2,y-16,4,10,0xffa0df9f);rect(x-5,y-13,10,4,0xffa0df9f);}
    }
