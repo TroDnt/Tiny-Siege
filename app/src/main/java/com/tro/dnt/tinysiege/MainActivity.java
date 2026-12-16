@@ -185,7 +185,7 @@ public class MainActivity extends Activity {
     if(world.at(i,j-1)==0&&j!=world.originalGround[i]){rect(x,y,T,3,0xffa27b51);rect(x+2,y+3,6,2,0xffc09765);rect(x+13,y+4,8,2,0xff644831);}
     if(world.at(i,j+1)==0){rect(x,y+T-3,T,3,0xff43352e);rect(x+3,y+T-5,5,2,0xff6a4c37);}
     if(world.protectedGround(i)&&j==world.originalGround[i]){rect(x,y+5,T,4,0xff81837a);rect(x,y+5,T,1,0xffb2b09a);rect(x+T-2,y+5,2,4,0xff4c504c);}
-    return;
+    if(world.hp[i][j]<32)cracks(x,y,T,T,2);return;
    }
    int base=type==WOOD?0xff9b6c41:0xff777d7e;
    rect(x,y,T,T,0xff42494a);rect(x+1,y+1,T-2,T-2,base);rect(x+2,y+2,T-4,2,type==WOOD?0xffc5985f:0xffa2aaa5);
@@ -198,6 +198,7 @@ public class MainActivity extends Activity {
     else if(surface){rect(x,y,T,T,0xff756b54);rect(x+1,y+1,11,8,0xff83877a);rect(x+13,y+1,10,8,0xff777e72);rect(x+2,y+2,9,2,0xffa4aa90);rect(x+14,y+2,8,2,0xffa4aa90);rect(x,y+10,T,2,0xff5d6256);rect(x,y, T,1,0xff9ca58a);for(int k=0;k<4;k++){int q=hash(h+k*23);float xx=x+2+k*6;rect(xx,y+2,3+(q&3),2+(q&1),0xff60774c);if((q&3)==0)rect(xx+1,y-2,2,4,0xff89a259);}}
     else if((h&3)==0){rect(x+1,y+11,7,2,0xff657452);rect(x+6,y+12,3,3,0xff75845a);}
    }
+   if(type==STONE&&!world.footing(i,j)&&world.hp[i][j]<100)cracks(x,y,T,T,(100-world.hp[i][j]+19)/20);
    int max=type==WOOD?48:100;if(type==WOOD&&world.hp[i][j]<max*.7){rect(x+9,y+5,2,7,0xff4d4140);rect(x+11,y+11,5,2,0xff4d4140);if(world.hp[i][j]<max*.35){rect(x+15,y+13,2,8,0xff4d4140);rect(x+5,y+19,10,2,0xff4d4140);}}
   }
   void flag(float x,float y,int team){int col=teamColor(team);rect(x-2,y,4,43,0xff493d31);rect(x-1,y,1,43,0xffbc9a6b);rect(x-3,y-3,6,4,0xffd5b375);
@@ -220,7 +221,7 @@ public class MainActivity extends Activity {
    castleTower(x-52,y,35,h,team,level);castleTower(x+52,y,35,h,team,level);
    if(level>=2)castleTower(x,y,42,h+24,team,level);
    rect(x-24,y-50,48,50,0xff35413f);rect(x-18,y-57,36,10,0xff35413f);
-   flag(x-52,y-h-53,team);flag(x+52,y-h-53,team);
+   flag(x-52,y-h-53,team);flag(x+52,y-h-53,team);for(int side=0;side<2;side++){int idx=world.castleIndex(team);ironGate(world.castleGateX(team,side),y,h,world.castleGateAnim[idx][side],world.castleGates[idx][side],200);}
   }
   void core(int team){float x=world.coreX(team),y=world.coreY(team);int co=teamColor(team);
    rect(x-23,y-76,46,34,0xff303e3d);rect(x-20,y-73,40,30,co);polygon(co,x-20,y-43,x+20,y-43,x,y-34);rect(x-3,y-69,6,17,0xffecd7a1);rect(x-9,y-63,18,4,0xffecd7a1);
@@ -229,34 +230,24 @@ public class MainActivity extends Activity {
    polygon(co,x,y-39+bob,x+12,y-25+bob,x+9,y-12+bob,x-9,y-12+bob,x-12,y-25+bob);
    polygon(0xffe1f5e2,x,y-37+bob,x-8,y-25+bob,x-4,y-15+bob,x+2,y-26+bob);
   }
+  void cracks(float x,float y,float w,float h,int n){if(n<=0)return;int dark=0xff353e38;rect(x+w*.48f,y+2,2,h*.27f,dark);rect(x+w*.36f,y+h*.26f,w*.16f,2,dark);rect(x+w*.36f,y+h*.26f,2,h*.30f,dark);if(n>=2){rect(x+w*.36f,y+h*.55f,w*.28f,2,dark);rect(x+w*.62f,y+h*.55f,2,h*.40f,dark);}if(n>=3){rect(x+1,y+h*.38f,w*.37f,2,dark);rect(x+w*.72f,y+h*.25f,w*.25f,2,dark);}if(n>=4){rect(x+1,y+1,w*.22f,4,dark);rect(x+w*.75f,y+h-5,w*.23f,4,dark);}}
+  void ironGate(float x,float y,float h,float open,int health,int max){if(health<=0)return;float top=y-h,visible=h*(1-open);rect(x-9,top,18,h,0xff293735);rect(x-11,top-4,22,5,0xff8a9588);rect(x-8,top,16,visible,0xff46534f);for(int k=0;k<4;k++)rect(x-7+k*4,top,2,visible,0xff9aa79d);for(float yy=top+7;yy<top+visible;yy+=14)rect(x-8,yy,16,3,0xff69766f);if(health<max)cracks(x-8,top,16,Math.max(4,visible),(max-health)*5/max+1);}
   void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
-   // Individually rendered stone backing and platforms; empty cells remain visible as breaches.
-   for(int k=0;k<o.level*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
+   for(int k=0;k<o.stories()*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
     float xx=world.segmentX(o,seg)-10,yy=world.masonryY(o,k)-9;
-    rect(xx,yy,20,18,0xff434c49);rect(xx+1,yy+1,18,16,((k+seg)%3==0)?0xff69766e:0xff59665e);rect(xx+2,yy+2,16,2,0xff899588);rect(xx+9,yy+8,1,8,0xff4d5951);
-    if((k+seg)%4==0){rect(xx+5,yy+6,5,2,0xff808a7b);}
+    if(o.level==2&&k>=3&&seg%2==1){rect(xx,yy,20,4,0xff737e79);rect(xx,yy,4,18,0xff69766e);continue;}
+    rect(xx,yy,20,18,0xff434c49);rect(xx+1,yy+1,18,16,((k+seg)%3==0)?0xff737e79:0xff65716b);rect(xx+2,yy+2,16,2,0xff899588);rect(xx+9,yy+8,1,8,0xff4d5951);cracks(xx,yy,20,18,(100-o.masonryHp[k][seg]+19)/20);
    }
-   for(int k=0;k<o.level;k++){float h=y-68-54*k;for(int seg=0;seg<5;seg++)if(o.floors[k][seg]){
-    float xx=world.segmentX(o,seg)-10;rect(xx,h,20,7,0xff424b47);rect(xx+1,h,18,4,0xffa0aa9e);
-    if(k==o.level-1&&seg%2==0){rect(xx+2,h-10,14,10,0xff69766e);rect(xx+2,h-10,14,2,0xffa0aa9e);}
+   for(int k=0;k<o.stories();k++){float h=y-68-54*k;for(int seg=0;seg<5;seg++)if(o.floors[k][seg]){float xx=world.segmentX(o,seg)-10;rect(xx,h,20,7,0xff424b47);rect(xx+1,h,18,4,0xffa0aa9e);cracks(xx,h,20,7,(100-o.floorHp[k][seg]+19)/20);
+    if(k==o.stories()-1&&seg%2==0){rect(xx+2,h-10,14,10,0xff737e79);rect(xx+2,h-10,14,2,0xffa0aa9e);}
    }}
-   if(o.gate>0){rect(x-16,y-49,32,49,0xff273336);rect(x-10,y-57,20,9,0xff273336);
-    boolean ally=false,enemy=false;if(world.player.hp>0&&Math.abs(world.player.x-x)<45){if(o.team==1)ally=true;else enemy=true;}
-    for(Unit u:world.units)if(u.hp>0&&Math.abs(u.x-x)<45&&Math.abs(u.y-y)<60){if(u.team==o.team)ally=true;else enemy=true;}
-    float h=ally&&!enemy?14:57;rect(x-6,y-57,12,h,0xff795033);rect(x-4,y-57,2,h,0xffb58a52);rect(x+2,y-57,2,h,0xffb58a52);
-    for(int k=0;k<h;k+=13)rect(x-8,y-57+k,16,3,0xff858e86);if(o.gate<o.maxGate())rect(x-3,y-43,3,Math.min(10,h),0xff3d3330);
-   }else{rect(x-7,y-6,7,6,0xff88613e);rect(x+4,y-3,7,3,0xff88613e);}
-   for(int side:new int[]{-1,1}){float lx=x+side*39;rect(lx-5,roof,2,y-roof,0xff6c4b31);rect(lx+3,roof,2,y-roof,0xffa0784b);for(float yy=roof+2;yy<y;yy+=10)rect(lx-5,yy,10,2,0xffc09661);torch(x+side*30,y-39);}
-   if(o.team!=0){rect(x-10,y-18,20,14,0xff344b3b);rect(x-2,y-16,4,10,0xffa0df9f);rect(x-5,y-13,10,4,0xffa0df9f);}
-   flag(x+23,roof-52,o.team);
-   rect(x-25,roof-20,50,4,0xff27363b);rect(x-25,roof-20,50*o.gate/o.maxGate(),4,0xffd2a66a);
-   if(o.capturing!=0){rect(x-30,roof-28,60,5,0xff293438);rect(x-30,roof-28,60*o.progress,5,teamColor(o.capturing));}
-   for(int k=0;k<o.level;k++){float base=world.panelY(o,k);for(int side=0;side<2;side++){int id=k*2+side;float xx=x+(side==0?-43:43);
-    if(o.panels[id]==0){rect(xx-4,base-4,8,4,0xff6d4a31);continue;}
-    rect(xx-5,base-24,10,24,0xff63432e);rect(xx-4,base-23,8,21,0xffa47848);rect(xx-5,base-25,10,3,0xffc8a16b);
-    rect(xx-1,base-20,1,18,0xff6b492d);if(o.panels[id]<32){rect(xx-4,base-15,5,2,0xff41352d);rect(xx,base-13,2,8,0xff41352d);}
-   }}
-   centered(o.name+" • ур. "+o.level,x,roof-60,11,0xffe5e1d0);
+   if(!o.ruins){for(int side=0;side<2;side++)ironGate(world.gateX(o,side),y,y-roof+12,o.gateAnim[side],o.gate,o.maxGate());
+    for(int side:new int[]{-1,1}){float lx=x+side*35;rect(lx-5,roof,2,y-roof,0xff68756e);rect(lx+3,roof,2,y-roof,0xffa0aa9e);for(float yy=roof+2;yy<y;yy+=10)rect(lx-5,yy,10,2,0xffa0aa9e);torch(x+side*30,y-39);}
+    if(o.team!=0){rect(x-10,y-18,20,14,0xff344b3b);rect(x-2,y-16,4,10,0xffa0df9f);rect(x-5,y-13,10,4,0xffa0df9f);}
+   }
+   float label=o.ruins?y-35:roof-52;flag(x+23,label,o.team);rect(x-25,label-12,50,4,0xff27363b);rect(x-25,label-12,50*world.integrity(o),4,0xffd2a66a);
+   if(o.capturing!=0){rect(x-30,label-20,60,5,0xff293438);rect(x-30,label-20,60*o.progress,5,teamColor(o.capturing));}
+   centered(o.name+(o.ruins?" • руины":" • ур. "+o.level),x,label-25,11,0xffe5e1d0);
   }
   void aimPreview(){Unit u=world.player;if(!u.archer||u.hp<=0||(!world.aimLocked&&!u.charging))return;
    float[] a=world.manualTrajectory(u);int color=u.charging&&u.charge>=CHARGE_TIME?0xffa4f4d0:0xfff8e6ab;
