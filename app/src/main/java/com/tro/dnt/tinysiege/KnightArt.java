@@ -23,9 +23,9 @@ final class KnightArt {
   for(int i=0;i<px.length;i++){int alpha=Color.alpha(px[i]);if(alpha==0)continue;Color.colorToHSV(px[i],hsv);if(hsv[0]>194&&hsv[0]<255&&hsv[1]>.39f){hsv[0]=6;hsv[1]=Math.min(.85f,hsv[1]*1.06f);px[i]=Color.HSVToColor(alpha,hsv);}}
   red.setPixels(px,0,396,0,0,396,72);atlas[1]=red;paint.setFilterBitmap(false);paint.setAntiAlias(false);
  }
- void reset(){seen.clear();fallen.clear();}
+ void reset(){seen.clear();fallen.clear();guardLift.clear();}
  void update(BattleWorld world){
-  for(Iterator<Unit> it=seen.keySet().iterator();it.hasNext();){Unit u=it.next();if(u.hp<=0){fallen.add(new Fall(u,world.time));it.remove();}}
+  for(Iterator<Unit> it=seen.keySet().iterator();it.hasNext();){Unit u=it.next();if(u.hp<=0){fallen.add(new Fall(u,world.time));guardLift.remove(u);it.remove();}}
   for(Unit u:world.units)if(u.hp>0)seen.put(u,Boolean.TRUE);
   if(world.player.hp>0)seen.put(world.player,Boolean.TRUE);
   for(int i=fallen.size()-1;i>=0;i--)if(world.time-fallen.get(i).born>1.8f)fallen.remove(i);
@@ -42,35 +42,62 @@ final class KnightArt {
   mask.lineTo(24+dx-22,29+dy-35);mask.lineTo(23+dx-22,20+dy-35);mask.close();c.clipPath(mask);
   region(c,team,false,3,23,16,36,34,dx,dy);c.restore();
  }
+ // New locomotion is articulated: the torso stays upright while the feet
+ // alternate contact and swing phases. All drawing uses the sprite's pixel grid.
+ void pixel(Canvas c,int x,int y,int w,int h,int color){paint.setColor(color);c.drawRect(x-22,y-35,x-22+w,y-35+h,paint);paint.setColor(Color.WHITE);}
+ void leg(Canvas c,int hip,int knee,int foot,int footY,boolean far){
+  int dark=0xff252a30,mid=far?0xff515b63:0xff89959c,light=far?0xff69747b:0xffb3bec2;
+  int ky=29-(35-footY)/2;
+  for(int n=0;n<5;n++){float t=n/4f;int x=Math.round(hip+(knee-hip)*t),y=Math.round(25+(ky-25)*t);pixel(c,x-1,y,4,3,dark);pixel(c,x,y,2,2,mid);}
+  for(int n=0;n<5;n++){float t=n/4f;int x=Math.round(knee+(foot-knee)*t),y=Math.round(ky+(footY-3-ky)*t);pixel(c,x-1,y,4,3,dark);pixel(c,x,y,2,2,mid);}
+  pixel(c,foot-1,footY-3,6,3,dark);pixel(c,foot,footY-3,4,1,light);
+ }
+ void runFrame(Canvas c,Unit u,int phase){
+  // Eight contact/passing/lift phases, two independently animated boots.
+  int[] foot={11,13,16,20,25,24,21,16},lift={35,35,35,35,35,32,30,32};
+  int a=phase&7,b=(a+4)&7;
+  leg(c,17,(17+foot[b])/2,foot[b],lift[b],true);
+  leg(c,20,(20+foot[a])/2,foot[a],lift[a],false);
+  region(c,u.team,u.archer,0,0,0,W,26,0,0);
+  // Preserve the lower part of the weapon, not the old legs.
+  if(u.archer)region(c,u.team,true,0,27,26,W,H,0,0);
+  else region(c,u.team,false,0,25,26,37,34,0,0);
+ }
+ void raisedShield(Canvas c,int team,int lift){
+  // The lowered shield is never drawn in this pose: one shield, lifted over the visor.
+  region(c,team,false,0,0,0,24,H,0,0);
+  int y=16-lift;int rim=0xffb59455,bright=0xffebce85,shadow=0xff4b3b32,fill=team==1?0xff326eac:0xffb54a43;
+  pixel(c,21,19,6,5,0xff444b54);pixel(c,22,18,4,3,0xffa4adb3);
+  pixel(c,25,y,10,2,shadow);pixel(c,23,y+2,14,12,shadow);pixel(c,25,y+14,10,3,shadow);pixel(c,27,y+17,6,2,shadow);
+  pixel(c,25,y+1,10,2,bright);pixel(c,24,y+3,12,10,rim);pixel(c,26,y+13,8,3,rim);pixel(c,28,y+16,4,2,rim);
+  pixel(c,26,y+3,8,10,fill);pixel(c,28,y+13,4,2,fill);pixel(c,29,y+5,2,7,bright);pixel(c,27,y+7,6,2,bright);
+ }
+ final IdentityHashMap<Unit,Float> guardLift=new IdentityHashMap<>();
  void frame(Canvas c,int team,boolean archer,int index,float x,float y,int face){
   c.save();c.translate(x,y);c.scale(face<0?-1.16f:1.16f,1.16f);
-  // One aligned sprite per frame, avoiding duplicated shields, limbs and bows.
-  if(index==3&&!archer){
-   region(c,team,false,3,0,0,W,H,0,0);
-  }else region(c,team,archer,index,0,0,W,H,0,0);
-  c.restore();
+  region(c,team,archer,index,0,0,W,H,0,0);c.restore();
  }
  void draw(Canvas c,Unit u,float time){
   boolean walking=Math.abs(u.vx)>4||u.climbing;int index=0;
-  float stride=u.walk/17f,bob=0,tilt=0,shift=0,stretch=1;
-  if(u.stun>0){index=6;tilt=-u.face*10;}
-  else if(!u.archer&&u.guard>0){index=3;tilt=-u.face*5;}
-  else if(u.flash>0){index=6;tilt=-u.face*6;}
+  if(u.hp<=0){guardLift.remove(u);return;}
+  float g=guardLift.containsKey(u)?guardLift.get(u):0;
+  float target=!u.archer&&u.guard>0&&u.stun<=0?9:0;
+  g+=Math.max(-3,Math.min(3,target-g));guardLift.put(u,g);
+  c.save();c.translate(u.x,u.y);c.scale(u.face<0?-1.16f:1.16f,1.16f);
+  if(g>.1f&&!u.archer&&u.stun<=0){raisedShield(c,u.team,Math.round(g));c.restore();return;}
+  if(u.stun>0||u.flash>0)index=6;
   else if(u.archer){
-   if(u.charging){index=u.charge>=CHARGE_TIME*.55f?4:3;tilt=-u.face*3*Math.min(1,u.charge/CHARGE_TIME);}
-   else if(u.windup>0){index=u.windup>.18f?3:4;tilt=-u.face*3;}
-   else if(u.shootFlash>0){index=5;shift=-u.face*3*Math.min(1,u.shootFlash/.18f);tilt=-u.face*7*u.shootFlash/.18f;}
-   else if(!u.grounded&&!u.climbing){index=2;tilt=u.face*(u.vy<0?5:-5);}
-   else if(walking){index=1+((int)stride&1);bob=-(float)Math.abs(Math.sin(stride*Math.PI))*1.6f;tilt=u.face*4;}
-  }else if(u.slamming||u.slamFlash>0){index=5;tilt=u.face*(u.slamming?28:10*u.slamFlash/.32f);if(!u.slamming)stretch=.90f+.10f*(1-u.slamFlash/.32f);}
-  else if(u.dash>0){index=5;tilt=u.face*17;shift=u.face*2;}
-  else if(u.charging||u.windup>0){index=4;float q=u.charging?Math.min(1,u.charge/CHARGE_TIME):Math.min(1,1-u.windup/SWORD_WINDUP);tilt=-u.face*(4+10*q);bob=q*1.5f;}
-  else if(u.slashFlash>0){index=5;tilt=u.face*14*Math.min(1,u.slashFlash/.18f);shift=u.face*2;}
-  else if(!u.grounded&&!u.climbing){index=2;tilt=u.face*(u.vy<0?7:-6);}
-  else if(walking){index=1+((int)stride&1);bob=-(float)Math.abs(Math.sin(stride*Math.PI))*1.6f;tilt=u.face*5;}
-  else {stretch=1+.016f*(float)Math.sin(time*3+u.x*.02f);}
-  c.save();c.translate(shift,bob);c.rotate(tilt,u.x,u.y-13);c.scale(1,stretch,u.x,u.y);
-  frame(c,u.team,u.archer,index,u.x,u.y,u.face);c.restore();
+   if(u.charging)index=u.charge>=CHARGE_TIME*.5f?4:3;
+   else if(u.windup>0)index=u.windup>.18f?3:4;
+   else if(u.shootFlash>0)index=5;
+   else if(!u.grounded&&!u.climbing)index=2;
+   else if(walking){runFrame(c,u,(int)(u.walk/4.5f));c.restore();return;}
+  }else if(u.slamming||u.slamFlash>0||u.dash>0)index=5;
+  else if(u.charging||u.windup>0)index=4;
+  else if(u.slashFlash>0)index=5;
+  else if(!u.grounded&&!u.climbing)index=2;
+  else if(walking){runFrame(c,u,(int)(u.walk/4.5f));c.restore();return;}
+  region(c,u.team,u.archer,index,0,0,W,H,0,0);c.restore();
  }
  void corpses(Canvas c,float time){for(Fall f:fallen){float t=time-f.born;paint.setAlpha((int)(255*Math.max(0,Math.min(1,(1.8f-t)/.4f))));frame(c,f.team,f.archer,t<.22f?7:8,f.x,f.y,f.face);paint.setAlpha(255);}}
 }
