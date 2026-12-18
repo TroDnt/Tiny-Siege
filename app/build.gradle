@@ -2,6 +2,6 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.tro.dnt.tinysiege'
  compileSdk 35
- defaultConfig { applicationId 'com.tro.dnt.tinysiege'; minSdk 23; targetSdk 35; versionCode 28; versionName '0.15.8' }
+ defaultConfig { applicationId 'com.tro.dnt.tinysiege'; minSdk 23; targetSdk 35; versionCode 29; versionName '0.15.9' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
