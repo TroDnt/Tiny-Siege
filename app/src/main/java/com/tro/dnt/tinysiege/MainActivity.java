@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     float yy=y+44;menuButton(x,yy,w,42,"ИГРАТЬ",true,()->switchPage(MATCH));yy+=52;
     if(hasMatch&&world.outcome==0){menuButton(x,yy,w,38,"Продолжить бой",false,()->switchPage(PLAY));yy+=48;}
     menuButton(x,yy,w,38,"Настройки",false,()->{settingsReturn=HOME;switchPage(SETTINGS);});yy+=48;
-    menuButton(x,yy,w,38,"Выход",false,()->((Activity)getContext()).finish());centered("v0.15.8",W/2f,H-16,11,0xffa7b7b4);return;
+    menuButton(x,yy,w,38,"Выход",false,()->((Activity)getContext()).finish());centered("v0.15.9",W/2f,H-16,11,0xffa7b7b4);return;
    }
    if(page==PAUSE){float y=H/2f-105;centered("ПАУЗА",W/2f,y,26,0xffffd99a);y+=22;
     menuButton(x,y,w,37,"Продолжить",true,()->switchPage(PLAY));y+=46;
@@ -314,7 +314,7 @@ public class MainActivity extends Activity {
   final BastionArt bastionArt=new BastionArt();
   int bastionsDrawn=0;
   void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);
-   if(x<camX-140||x>camX+W/zoom+140)return;
+   if(x<camX-170||x>camX+W/zoom+170)return;
    if(o.ruins){
     for(int k=0;k<11;k++){int h=hash(o.col*117+k*61);float xx=x-46+k*9,hh=5+(h&7);rect(xx,y-hh,9,hh,0xff444d47);rect(xx+1,y-hh+1,7,hh-2,0xff68756e);rect(xx+1,y-hh+1,6,2,0xff929b8e);}
     for(int k=0;k<8;k++){float phase=(world.time*.38f+k/8f)%1f;float xx=x-12+k%3*12+(float)Math.sin(phase*5+k)*9+phase*12;float yy=y-9-phase*61;int alpha=(int)(105*(1-phase));int shade=(alpha<<24)|0x52605d;float size=5+phase*9;rect(xx-size/2,yy,size,size,shade);rect(xx-size/2+2,yy-3,size-3,3,shade);}
@@ -324,15 +324,15 @@ public class MainActivity extends Activity {
    for(int side=0;side<2;side++){
     float gx=world.gateX(o,side);
     ironGate(gx,y,GATE_HEIGHT,o.gateAnim[side],o.gate,o.maxGate());
-    torch(x+(side==0?-21:21),y-29);
-    if(o.level==3){float xx=x+(side==0?-41:41),yy=roof-16;
+    torch(x+(side==0?-62:62),y-29);
+    if(o.level==3){float xx=x+(side==0?-96:96),yy=roof-26;
      for(int j=-1;j<=1;j++){float h=5+3*wave(visualTime*12+j*2+xx);rect(xx+j*3-1,yy-h,3,h,0xffe78a32);rect(xx+j*3,yy-h+2,2,Math.max(1,h-2),0xffffd270);}
     }
    }
-   float label=roof-52;flag(x-4,label,o.team);
+   float label=roof-56;flag(x-4,label,o.team);
    rect(x-35,label-11,70,5,0xff24383b);rect(x-34,label-10,68*world.integrity(o),3,0xffd2a66a);
    if(o.capturing!=0){rect(x-35,label-20,70,5,0xff293438);rect(x-35,label-20,70*o.progress,5,teamColor(o.capturing));}
-   centered(o.name+" • "+o.health+"/"+o.maxHealth()+" HP",x,label-25,11,0xffe5e1d0);centered("Ур. "+o.level,x,label-38,10,0xffcbd3ca);
+   rect(x-100,label-44,200,25,0xbb23343d);centered(o.name+" • "+o.health+"/"+o.maxHealth()+" HP",x,label-25,11,0xfff0e5cc);centered("Ур. "+o.level,x,label-35,10,0xffe1e6d9);
   }
   // Opt-in emulator smoke test; normal launches never alter the match.
   void verifyBastionRendering(){
@@ -343,6 +343,7 @@ public class MainActivity extends Activity {
    for(int l=1;l<=3;l++)for(int t=-1;t<=1;t++){
     o.level=l;o.team=t;o.gate=t==0?0:o.maxGate();int before=bastionsDrawn;
     scene();if(bastionsDrawn<=before)throw new AssertionError("Bastion was not drawn");
+    if(t==1){try(java.io.FileOutputStream stream=getContext().openFileOutput("bastion-level-"+l+".png",0)){bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);}catch(java.io.IOException e){throw new IllegalStateException(e);}}
    }
    o.level=level;o.team=team;o.gate=gate;camX=oldX;camY=oldY;
    android.util.Log.i("TinySiege","PASS: all nine bastion sprites rendered through actual scene");
@@ -381,14 +382,14 @@ public class MainActivity extends Activity {
   void scene(){sky();c.save();c.clipRect(0,top,W,bottom);c.translate(shakeX,top);c.scale(zoom,zoom);c.translate(-camX,-camY);
    rect(0,HEIGHT,WIDTH,500,0xff4f4035);
    int from=Math.max(0,(int)(camX/T)-2),to=Math.min(N,(int)((camX+W/zoom)/T)+3);
-   for(int i=from;i<to;i++)if(i>10&&i<N-11){boolean near=false;for(Post o:world.posts)if(Math.abs(i*T+12-o.x())<65)near=true;if(!near&&!world.protectedGround(i)&&world.ground[i]==world.originalGround[i]){if(i%5==2||i%11==4)tree(i*T+9,world.floor(i*T+9),i%2);else if(i%4==1)bush(i*T+12,world.floor(i*T+12));}}
+   for(int i=from;i<to;i++)if(i>10&&i<N-11){boolean near=false;for(Post o:world.posts)if(Math.abs(i*T+12-o.x())<POST_HALF+20)near=true;if(!near&&!world.protectedGround(i)&&world.ground[i]==world.originalGround[i]){if(i%5==2||i%11==4)tree(i*T+9,world.floor(i*T+9),i%2);else if(i%4==1)bush(i*T+12,world.floor(i*T+12));}}
    castleBackdrop(1);castleBackdrop(-1);
    for(int i=from;i<to;i++)for(int j=world.originalGround[i];j<R;j++)if(world.at(i,j)==0){float x=i*T,y=j*T;rect(x,y,T,T,0xff45362c);int h=hash(i*157+j*89);for(int n=0;n<5;n++){int q=hash(h+n*29);rect(x+((q>>>4)&19),y+((q>>>10)&19),2+(q&3),2,0xff624a36);}if(world.at(i,j-1)!=0)rect(x,y,T,4,0xff352b24);if(world.at(i-1,j)!=0)rect(x,y,3,T,0xff55402d);}
    for(int i=from;i<to;i++)for(int j=Math.max(0,(int)(camY/T)-1);j<Math.min(R,(int)((camY+(bottom-top)/zoom)/T)+2);j++)if(world.tile[i][j]!=0)tile(i,j,world.tile[i][j]);
    for(int i=from;i<to;i++)grass(i);driftingLeaves(from,to);core(1);core(-1);for(Post o:world.posts)outpost(o);knightArt.corpses(c,world.time);for(Unit u:world.units)if(u.x>=camX-40&&u.x<=camX+W/zoom+40)unit(u);
    for(Debris d:world.debris){c.save();c.translate(d.x,d.y);c.rotate(d.angle);rect(-10,-10,20,20,d.type==WOOD?0xffa46b3c:0xff929ba2);rect(-9,-9,18,3,0xffd2c2ac);c.restore();}
    for(Rubble d:world.rubble){c.save();c.translate(d.x,d.y);c.rotate(d.angle);int co=d.type==WOOD?0xffa77743:d.type==STONE?0xff969e97:0xff96704b;rect(-d.size*.5f,-d.size*.5f,d.size,d.type==WOOD?Math.max(2,d.size*.55f):d.size,0xff55412f);rect(-d.size*.5f,-d.size*.5f,Math.max(1,d.size-1),Math.max(1,d.size*.55f),co);c.restore();}
-   for(Fire f:world.fires){float x=f.post==null?f.i*T+12:f.post.x()+(f.panel%2==0?-43:43),y=f.post==null?f.j*T+12:world.panelY(f.post,f.panel/2)-12;
+   for(Fire f:world.fires){float x=f.post==null?f.i*T+12:f.post.x()+(f.panel%2==0?-POST_GATE:POST_GATE),y=f.post==null?f.j*T+12:world.panelY(f.post,f.panel/2)-12;
     for(int k=0;k<3;k++){float xx=x-6+k*6,hh=6+(float)(Math.sin(world.time*19+k*3)*3+3);rect(xx,y-hh,5,hh,0xffca6634);rect(xx+1,y-hh+2,3,hh-2,0xffffca62);rect(xx+1,y-2,2,3,0xffffed9c);}
     float t=(world.time*18+x)%17;rect(x-2+(float)Math.sin(t)*5,y-10-t,5,3,0x9970685d);
    }
