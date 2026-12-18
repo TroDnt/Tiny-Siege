@@ -1,5 +1,6 @@
 package com.tro.dnt.tinysiege;
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.graphics.*;
 import android.view.*;
@@ -10,6 +11,7 @@ import static com.tro.dnt.tinysiege.BattleWorld.*;
 public class MainActivity extends Activity {
  Game game;
  public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(128);getWindow().getDecorView().setSystemUiVisibility(5894);game=new Game(this);setContentView(game);}
+ @Override public void onBackPressed(){if(game!=null&&game.backMenu())return;super.onBackPressed();}
  protected void onResume(){super.onResume();if(game!=null)game.resumeGame();}
  protected void onPause(){if(game!=null)game.pauseGame();super.onPause();}
  protected void onDestroy(){if(game!=null)game.audio.release();super.onDestroy();}
@@ -18,13 +20,68 @@ public class MainActivity extends Activity {
   final BattleWorld world=new BattleWorld(); final KnightArt knightArt=new KnightArt(); final SiegeAudio audio; final Paint p=new Paint();final SparseIntArray held=new SparseIntArray();
   final RectF[] buttons=new RectF[13]; int controlMode=0,stickId=-1,stickDirection=0; float stickX,stickY,stickOrigin,stickKnob,aimStartX,aimStartY; int aimId=-1; boolean fieldAim; final Typeface font=Typeface.create("sans-serif-condensed",Typeface.BOLD);
   Bitmap bitmap;Canvas c;int W=640,H=360;boolean portrait,paused;
+  static final int HOME=0,MATCH=1,SETTINGS=2,PLAY=3,PAUSE=4;int page=HOME,settingsReturn=HOME;boolean hasMatch=false,showBlood=true,screenShake=true;
+  int allies=4,enemies=5,allyType=0,enemyType=0,aiDifficulty=1,hero=0,musicLevel=7,effectsLevel=10;
+  final SharedPreferences prefs;final ArrayList<RectF> menuBounds=new ArrayList<>();final ArrayList<Runnable> menuActions=new ArrayList<>();
   float camX,camY,zoom=1,scale=1,ox,oy,top=52,bottom,acc,shakeX;long last;int lastTile=-1;
-  Game(Activity a){super(a);audio=new SiegeAudio(a);for(int i=0;i<buttons.length;i++)buttons[i]=new RectF();controlMode=a.getPreferences(0).getInt("controls10",1);setFocusable(true);}
+  Game(Activity a){super(a);audio=new SiegeAudio(a);for(int i=0;i<buttons.length;i++)buttons[i]=new RectF();prefs=a.getPreferences(0);controlMode=prefs.getInt("controls10",1);allies=prefs.getInt("allies",4);enemies=prefs.getInt("enemies",5);allyType=prefs.getInt("allyType",0);enemyType=prefs.getInt("enemyType",0);aiDifficulty=prefs.getInt("difficulty",1);hero=prefs.getInt("hero",0);musicLevel=prefs.getInt("musicVolume",7);effectsLevel=prefs.getInt("effectsVolume",10);showBlood=prefs.getBoolean("showBlood",true);screenShake=prefs.getBoolean("screenShake",true);audio.setVolumes(musicLevel/10f,effectsLevel/10f);setFocusable(true);}
   void resumeGame(){paused=false;last=0;audio.resume();invalidate();}
   void pauseGame(){paused=true;clearControls();audio.pause();}
   protected void onSizeChanged(int w,int h,int ow,int oh){if(w<=0||h<=0)return;portrait=h>w;
    if(portrait){W=360;H=Math.round(360f*h/w);}else{H=360;W=Math.round(360f*w/h);}
    if(bitmap!=null)bitmap.recycle();bitmap=Bitmap.createBitmap(W*2,H*2,Bitmap.Config.ARGB_8888);c=new Canvas(bitmap);c.scale(2,2);clearControls();layout();camera(1);}
+  void saveOptions(){prefs.edit().putInt("allies",allies).putInt("enemies",enemies).putInt("allyType",allyType).putInt("enemyType",enemyType).putInt("difficulty",aiDifficulty).putInt("hero",hero).putInt("musicVolume",musicLevel).putInt("effectsVolume",effectsLevel).putInt("controls10",controlMode).putBoolean("showBlood",showBlood).putBoolean("screenShake",screenShake).apply();audio.setVolumes(musicLevel/10f,effectsLevel/10f);}
+  void switchPage(int next){clearControls();acc=0;last=0;page=next;invalidate();}
+  boolean backMenu(){if(page==HOME)return false;if(page==PLAY)switchPage(PAUSE);else if(page==PAUSE)switchPage(PLAY);else if(page==SETTINGS)switchPage(settingsReturn);else switchPage(HOME);return true;}
+  void beginMatch(){saveOptions();world.configure(allies,enemies,allyType,enemyType,aiDifficulty,hero);reset();hasMatch=true;switchPage(PLAY);}
+  void menuButton(float x,float y,float w,float h,String label,boolean primary,Runnable action){
+   rect(x,y,w,h,0xff15232c);rect(x+1,y+1,w-2,h-3,primary?0xff99703d:0xff354e59);rect(x+2,y+2,w-4,2,primary?0xffe4bd79:0xff718f93);
+   int fs=14;p.setTypeface(font);p.setTextSize(fs);while(fs>9&&p.measureText(label)>w-10)p.setTextSize(--fs);
+   centered(label,x+w/2,y+h/2+fs*.34f,fs,0xfff4e7c9);menuBounds.add(new RectF(x,y,x+w,y+h));menuActions.add(action);
+  }
+  void option(float x,float y,float w,String label,String value,Runnable minus,Runnable plus){
+   text(label,x+6,y+12,11,0xffc6d9d7);
+   float q=y+16;rect(x,q,w,25,0xff172b37);
+   menuButton(x,q,36,25,"−",false,minus);menuButton(x+w-36,q,36,25,"+",false,plus);
+   centered(value,x+w/2,q+17,13,0xffffddb0);
+  }
+  void menu(){
+   menuBounds.clear();menuActions.clear();scene();rect(0,0,W,H,0xab11212b);
+   float w=Math.min(310,W-28),x=(W-w)/2f;
+   if(page==HOME){float y=Math.max(20,H*.17f);centered("TINY SIEGE",W/2f,y,34,0xffffd99a);centered("СРЕДНЕВЕКОВАЯ ОСАДА",W/2f,y+22,13,0xffc4d9d8);
+    float yy=y+44;menuButton(x,yy,w,42,"ИГРАТЬ",true,()->switchPage(MATCH));yy+=52;
+    if(hasMatch&&world.outcome==0){menuButton(x,yy,w,38,"Продолжить бой",false,()->switchPage(PLAY));yy+=48;}
+    menuButton(x,yy,w,38,"Настройки",false,()->{settingsReturn=HOME;switchPage(SETTINGS);});yy+=48;
+    menuButton(x,yy,w,38,"Выход",false,()->((Activity)getContext()).finish());centered("v0.15.5",W/2f,H-16,11,0xffa7b7b4);return;
+   }
+   if(page==PAUSE){float y=H/2f-105;centered("ПАУЗА",W/2f,y,26,0xffffd99a);y+=22;
+    menuButton(x,y,w,37,"Продолжить",true,()->switchPage(PLAY));y+=46;
+    menuButton(x,y,w,37,"Начать заново",false,()->{reset();switchPage(PLAY);});y+=46;
+    menuButton(x,y,w,37,"Настройки",false,()->{settingsReturn=PAUSE;switchPage(SETTINGS);});y+=46;
+    menuButton(x,y,w,37,"Главное меню",false,()->switchPage(HOME));return;
+   }
+   boolean match=page==MATCH;centered(match?"НОВОЕ СРАЖЕНИЕ":"НАСТРОЙКИ",W/2f,25,22,0xffffd99a);
+   float gap=45, start=match?43:49;boolean two= !portrait && W>=570;float cw=two?Math.min(250,(W-52)/2f):Math.min(320,W-28);float lx=two?W/2f-cw-8:(W-cw)/2f;float rx=two?W/2f+8:lx;
+   float y=start;String[] types={"Смешанные","Мечники","Лучники"},diff={"Лёгкий","Средний","Сложный"};
+   if(match){
+    centered("Режим: Осада • 3 аванпоста",W/2f,41,10,0xffbbcecb);y=49;
+    option(lx,y,cw,"Союзники (без игрока)",""+allies,()->{allies=Math.max(0,allies-1);saveOptions();},()->{allies=Math.min(7,allies+1);saveOptions();});
+    option(lx,y+gap,cw,"Состав союзников",types[allyType],()->{allyType=(allyType+2)%3;saveOptions();},()->{allyType=(allyType+1)%3;saveOptions();});
+    option(two?rx:lx,two?y:y+gap*2,cw,"Противники",""+enemies,()->{enemies=Math.max(1,enemies-1);saveOptions();},()->{enemies=Math.min(8,enemies+1);saveOptions();});
+    option(two?rx:lx,two?y+gap:y+gap*3,cw,"Состав противников",types[enemyType],()->{enemyType=(enemyType+2)%3;saveOptions();},()->{enemyType=(enemyType+1)%3;saveOptions();});
+    option(lx,two?y+gap*2:y+gap*4,cw,"Сложность противника",diff[aiDifficulty],()->{aiDifficulty=(aiDifficulty+2)%3;saveOptions();},()->{aiDifficulty=(aiDifficulty+1)%3;saveOptions();});
+    option(two?rx:lx,two?y+gap*2:y+gap*5,cw,"Класс игрока",hero==0?"Мечник":"Лучник",()->{hero=1-hero;saveOptions();},()->{hero=1-hero;saveOptions();});
+   }else{
+    option(lx,y,cw,"Музыка",musicLevel*10+"%",()->{musicLevel=Math.max(0,musicLevel-1);saveOptions();},()->{musicLevel=Math.min(10,musicLevel+1);saveOptions();});
+    option(lx,y+gap,cw,"Звуки и голоса",effectsLevel*10+"%",()->{effectsLevel=Math.max(0,effectsLevel-1);saveOptions();},()->{effectsLevel=Math.min(10,effectsLevel+1);saveOptions();});
+    option(two?rx:lx,two?y:y+gap*2,cw,"Управление",controlMode==1?"Джойстик":"Кнопки",()->{controlMode=1-controlMode;saveOptions();},()->{controlMode=1-controlMode;saveOptions();});
+    option(two?rx:lx,two?y+gap:y+gap*3,cw,"Тряска камеры",screenShake?"Включена":"Выключена",()->{screenShake=!screenShake;saveOptions();},()->{screenShake=!screenShake;saveOptions();});
+    option(lx,two?y+gap*2:y+gap*4,cw,"Кровь",showBlood?"Включена":"Выключена",()->{showBlood=!showBlood;saveOptions();},()->{showBlood=!showBlood;saveOptions();});
+   }
+   float by=two?Math.min(H-48,y+gap*3+16):Math.max(y+gap*(match?6:5)+7,H-92);
+   if(match){menuButton(x,by,w,34,"НАЧАТЬ БОЙ",true,()->beginMatch());menuButton(x,by+40,w,30,"Назад",false,()->switchPage(HOME));}
+   else menuButton(x,Math.min(H-43,by),w,34,"Назад",true,()->switchPage(settingsReturn));
+  }
   void clearControls(){held.clear();stickId=-1;stickDirection=0;stickKnob=0;aimId=-1;fieldAim=false;world.cancelPlayerCharge();}
   void layout(){bottom=H-(portrait?101:86);float y=bottom+37;
    buttons[0].set(8,H-62,62,H-8);buttons[1].set(67,H-62,121,H-8);
@@ -79,37 +136,32 @@ public class MainActivity extends Activity {
    landscapePath.lineTo(W+12,bottom+4);landscapePath.close();p.setColor(color);c.drawPath(landscapePath,p);
    for(int x=0;x<W;x+=4){float q=x+camX*par;float yy=base-amp*(.58f*smoothNoise(q/105,seed)+.30f*smoothNoise(q/37,seed+231)+.12f*smoothNoise(q/12,seed+529));if(noise((int)(q/4)+seed)>.65f)rect(x,(int)(yy/2)*2,4,2,highlight);}
   }
-  void cloud(float x,float y,float size,int seed,int shade,int light){
-   // Soft, chunky cumulus silhouettes drawn on a two-pixel grid.
-   // Distant wisps keep their old muted palette; nearer clouds are taller
-   // and have a warm crown, cool body and a darker scalloped base.
-   boolean near=size>100;
-   int middle=blend(shade,light,.52f),bright=near?0xfffff3d8:light;
-   float left=x-size*.56f,right=x+size*.56f;
-   if(right<0||left>W)return;
-   for(float xx=left;xx<right;xx+=2){
-    float t=(xx-x)/size,edge=(float)Math.sqrt(Math.max(0,1-t*t*3.28f));
-    float crown=0,base=0;
-    for(int k=0;k<5;k++){
-     float center=-.42f+k*.21f+(noise(seed+k*17)-.5f)*.075f;
-     float width=.15f+noise(seed+k*23)*.085f;
-     float d=(t-center)/width;
-     float arc=(float)Math.sqrt(Math.max(0,1-d*d));
-     float peak=(near?.16f:.085f)+noise(seed+k*11+5)*(near?.15f:.075f);
-     crown=Math.max(crown,arc*peak);
-     float low=(t-center)/(width*1.28f);base=Math.max(base,(float)Math.sqrt(Math.max(0,1-low*low))*(.035f+noise(seed+67+k)*.035f));
-    }
-    if(edge<=0||crown<=0)continue;
-    float topY=(float)Math.floor((y-size*(.025f*edge+crown))/2)*2;
-    float bottomY=(float)Math.ceil((y+size*(.025f*edge+base))/2)*2;
-    float h=bottomY-topY;
-    rect(xx,topY,2,h,shade);
-    float upper=near?.68f:.74f;
-    float mid=(float)Math.floor((h*upper)/2)*2;
-    rect(xx,topY,2,Math.max(2,mid),middle);
-    rect(xx,topY,2,Math.max(2,(float)Math.floor(h*.46f/2)*2),light);
-    if(near){float lit=(float)Math.floor((h*(.14f+.10f*edge))/2)*2;rect(xx,topY,2,Math.max(2,lit),bright);}
+  void cloudPuff(float x,float y,float w,float h,int color){
+   // Closed rounded-square silhouette, snapped to the pixel grid.
+   float l=Math.round((x-w/2)/2)*2,r=Math.round((x+w/2)/2)*2;
+   for(float xx=l;xx<r;xx+=2){float t=Math.abs((xx+1-x)/(w/2));if(t>=1)continue;
+    float arc=(float)Math.pow(Math.max(0,1-Math.pow(t,3.3)),.52);
+    float half=h*.5f*arc,top=(float)Math.floor((y-half)/2)*2,bot=(float)Math.ceil((y+half)/2)*2;
+    rect(xx,top,2,bot-top,color);
    }
+  }
+  void cloud(float x,float y,float size,int seed,int shade,int light){
+   if(x+size<0||x-size>W)return;
+   boolean near=size>100;int middle=blend(shade,light,.52f),lit=near?0xfffff3dc:light;
+   int count=near?8:4;
+   // Separate overlapping rounded puffs taper at BOTH ends; no clipped
+   // bounding strip or artificial vertical end wall.
+   for(int layer=0;layer<3;layer++)for(int k=0;k<count;k++){
+    float t=k/(float)(count-1),edge=(float)Math.sin(Math.PI*(.13+.74*t));
+    float px=x+(t-.5f)*size*.90f;
+    float ww=size*(near?.24f:.34f)*(.78f+.30f*noise(seed+k*13))*edge;
+    float hh=size*(near?.31f:.20f)*(.70f+.48f*noise(seed+k*21+5))*edge;
+    float py=y-hh*.25f+size*.035f*(noise(seed+k*7)-.5f);
+    if(layer==0)cloudPuff(px,py+hh*.12f,ww*1.13f,hh*.94f,shade);
+    else if(layer==1)cloudPuff(px,py-hh*.05f,ww*1.05f,hh*.91f,middle);
+    else cloudPuff(px,py-hh*.20f,ww*.94f,hh*.72f,light);
+   }
+   if(near)for(int k=1;k<count-1;k+=2){float t=k/(float)(count-1),edge=(float)Math.sin(Math.PI*(.13+.74*t));float px=x+(t-.5f)*size*.90f,hh=size*.31f*(.70f+.48f*noise(seed+k*21+5))*edge;cloudPuff(px-size*.023f,y-hh*.56f,size*.125f*edge,hh*.28f,lit);}
   }
   void distantPine(float x,float y,float h,int co,int edge,int seed){
    float w=h*(.25f+noise(seed)*.16f);rect(x-1,y-h,2,h,co);
@@ -129,7 +181,7 @@ public class MainActivity extends Activity {
    float sx=W*.74f-camX*.018f,sy=top+vh*.18f;
    p.setColor(0x12ffe8af);c.drawCircle(sx,sy,45,p);p.setColor(0x20ffe9b5);c.drawCircle(sx,sy,31,p);p.setColor(0xfff8dfa2);c.drawCircle(sx,sy,20,p);
    for(int layer=0;layer<2;layer++)for(int i=0;i<3;i++){
-    float span=W+(layer==0?460:640),margin=layer==0?180:300;
+    float span=W+(layer==0?260:680),margin=layer==0?130:340;
     int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?.35f:10.5f+noise(seed+93)*3)-camX*(layer==0?.008f:.22f);
     float x=((i*span/3+travel)%span+span)%span-margin;
     float y=top+vh*(layer==0?.10f+noise(seed)*.22f:.19f+noise(seed)*.25f)+wave(visualTime*.22f+i)*(layer==0?.25f:1.6f);
@@ -330,14 +382,14 @@ public class MainActivity extends Activity {
     for(int k=0;k<9;k++){float aa=k*.698f;rect(b.x+(float)Math.cos(aa)*rad*.8f-3,b.y+(float)Math.sin(aa)*rad*.8f-3,6,6,0x99776c5b);}
    }
    for(Arrow a:world.arrows){c.save();c.translate(a.x,a.y);c.rotate((float)Math.toDegrees(Math.atan2(a.vy,a.vx)));rect(-13,-1,12,2,0xffa97944);rect(-14,-2,4,4,0xffe8e4d3);polygon(0xffdce3db,0,-3,5,0,0,3);c.restore();}
-   for(Blood b:world.blood){int alpha=(int)(255*Math.min(1,b.life/1.5f));rect(b.x,b.y,b.settled?b.size+2:b.size,b.settled?1.5f:b.size,(alpha<<24)|0x8e2228);if(!b.settled)rect(b.x,b.y,1,1,(alpha<<24)|0xc94a43);}
+   if(showBlood)for(Blood b:world.blood){int alpha=(int)(255*Math.min(1,b.life/1.5f));rect(b.x,b.y,b.settled?b.size+2:b.size,b.settled?1.5f:b.size,(alpha<<24)|0x8e2228);if(!b.settled)rect(b.x,b.y,1,1,(alpha<<24)|0xc94a43);}
    for(Spark s:world.sparks)rect(s.x,s.y,3,3,s.color);
    if(world.player.hp>0){aimPreview();unit(world.player);float x=world.player.x,y=world.player.y;polygon(0xffffd981,x-5,y-54,x+5,y-54,x,y-48);}
    c.restore();
   }
   void button(int i,String s,boolean on){RectF b=buttons[i];rect(b.left,b.top,b.width(),b.height(),0xff15212a);rect(b.left+1,b.top+1,b.width()-2,b.height()-3,on?0xff9f7540:0xff344d5b);rect(b.left+2,b.top+2,b.width()-4,2,on?0xffe6c17b:0xff6d8992);int fs=i>=7?10:14;p.setTypeface(font);p.setTextSize(fs);while(fs>9&&p.measureText(s)>b.width()-6)p.setTextSize(--fs);centered(s,b.centerX(),b.centerY()+fs*.33f,fs,0xfff1e5c9);}
   void hud(){rect(0,0,W,top,0xff203342);rect(0,top-2,W,2,0xff7b9a96);
-   text("TINY SIEGE",8,19,14,0xfff1e3c5);text("Казна "+(int)world.gold,portrait?111:140,19,13,0xffffd382);button(7,"Заново",false);button(8,audio.muted?"Звук -":"Звук +",!audio.muted);button(9,controlMode==0?"Упр. A":"Упр. B",false);
+   text("TINY SIEGE",8,19,14,0xfff1e3c5);text("Казна "+(int)world.gold,portrait?111:140,19,13,0xffffd382);button(7,"Пауза",false);button(8,audio.muted?"Звук -":"Звук +",!audio.muted);button(9,controlMode==0?"Упр. A":"Упр. B",false);
    float bw=(W-25)/2f;text("Синие "+Math.max(0,world.blue)+" • ур."+world.blueLevel,8,36,11,0xffa6d7fa);text("Красные "+Math.max(0,world.red)+" • ур."+world.redLevel,W/2f+4,36,11,0xffffb3a5);rect(8,40,bw,6,0xff14242e);rect(8,40,bw*Math.max(0,world.blue)/world.maxCore(1),6,0xff4a9fdb);rect(W/2f+4,40,bw,6,0xff14242e);rect(W/2f+4,40,bw*Math.max(0,world.red)/world.maxCore(-1),6,0xffd96956);
    rect(0,bottom,W,H-bottom,0xff20303c);
    int owned=0,enemy=0,neutral=0;for(Post o:world.posts)if(!o.ruins){if(o.team==1)owned++;else if(o.team==-1)enemy++;else neutral++;}
@@ -355,18 +407,19 @@ public class MainActivity extends Activity {
    if(world.outcome!=0){float yy=(bottom+top)/2-60;rect(0,top,W,bottom-top,0x8a13202c);rect(W/2f-145,yy,290,120,0xff253b49);centered(world.outcome==1?"ПОБЕДА!":"КРЕПОСТЬ ПАЛА",W/2f,yy+36,22,0xffffd480);centered("Побеждено врагов: "+world.kills,W/2f,yy+62,14,0xffe4eadf);centered("Коснись экрана для новой битвы",W/2f,yy+93,12,0xffe4eadf);}
   }
   protected void onDraw(Canvas out){if(bitmap==null||paused)return;long now=System.nanoTime();float dt=last==0?0:Math.min(.10f,(now-last)/1e9f);last=now;acc+=dt;visualTime+=dt;
-   world.playerAttack=false;world.playerGuard=down(5);
+   if(page==PLAY){world.playerAttack=false;world.playerGuard=down(5);
    while(acc>=1f/60){world.step(1f/60,movement(),down(3));knightArt.update(world);acc-=1f/60;}
    for(int i=0;i<world.sounds.length;i++)if(world.sounds[i]!=0){audio.play(i);world.sounds[i]=0;}
    audio.battleVoices(world);
-   camera(Math.min(1,dt*9));shakeX=(float)Math.sin(now*.000000073)*world.shake;scene();hud();
+   camera(Math.min(1,dt*9));shakeX=screenShake?(float)Math.sin(now*.000000073)*world.shake:0;scene();hud();}else{acc=0;shakeX=0;menu();}
    scale=Math.min(getWidth()/(float)W,getHeight()/(float)H);ox=(getWidth()-W*scale)/2;oy=(getHeight()-H*scale)/2;out.drawColor(0xff13202a);p.setFilterBitmap(false);out.drawBitmap(bitmap,null,new RectF(ox,oy,ox+W*scale,oy+H*scale),p);postInvalidateOnAnimation();
   }
   public boolean onTouchEvent(MotionEvent e){int action=e.getActionMasked(),idx=e.getActionIndex(),id=e.getPointerId(idx);
+   if(page!=PLAY){if(action==MotionEvent.ACTION_DOWN){float x=(e.getX(idx)-ox)/scale,y=(e.getY(idx)-oy)/scale;for(int k=0;k<menuBounds.size();k++)if(menuBounds.get(k).contains(x,y)){menuActions.get(k).run();break;}}return true;}
    if(action==MotionEvent.ACTION_CANCEL){clearControls();return true;}
    if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP){int key=held.get(id);held.delete(id);if(id==aimId){dragAim((e.getX(idx)-ox)/scale,(e.getY(idx)-oy)/scale);aimId=-1;fieldAim=false;world.releasePlayerCharge();}else if(key==4)world.releasePlayerCharge();if(id==stickId){stickId=-1;stickDirection=0;stickKnob=0;}return true;}
    if(action==MotionEvent.ACTION_MOVE){for(int i=0;i<e.getPointerCount();i++){int pid=e.getPointerId(i);float x=(e.getX(i)-ox)/scale;if(pid==aimId)dragAim(x,(e.getY(i)-oy)/scale);else if(pid==stickId)updateStick(x);else if(controlMode==0&&(held.get(pid)==1||held.get(pid)==2))held.put(pid,x<69?1:2);}return true;}
-   if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){float a=(e.getX(idx)-ox)/scale,b=(e.getY(idx)-oy)/scale;if(world.outcome!=0){reset();return true;}
+   if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){float a=(e.getX(idx)-ox)/scale,b=(e.getY(idx)-oy)/scale;if(world.outcome!=0){hasMatch=false;switchPage(HOME);return true;}
     if(controlMode==1&&a>=4&&a<=145&&b>=bottom+21&&b<=H&&stickId==-1){stickId=id;stickOrigin=clamp(a,34,112);updateStick(a);return true;}
     for(int i=0;i<buttons.length;i++)if(buttons[i].contains(a,b)){
      if(i==11){if(!world.throwBomb(world.player))world.message("Нет бомбы или перезарядка");return true;}
@@ -374,7 +427,7 @@ public class MainActivity extends Activity {
      if(i==10){if(world.canChangeClass()){clearControls();world.changeClass();return true;}continue;}
      if(i<2&&controlMode==1)return true;
      if(i<5){if(i==4&&world.player.archer){world.highArc=!world.highArc;world.refreshAim();return true;}if(i==3&&!down(4)&&aimId<0){world.beginPlayerCharge();if(world.player.archer){aimId=id;fieldAim=false;aimStartX=a;aimStartY=b;}}held.put(id,i+1);}
-     else if(i==5)world.improveNearby();else if(i==6)world.improveUnit(world.player,true);else if(i==7)reset();else if(i==8)audio.toggle();else{clearControls();controlMode=1-controlMode;((Activity)getContext()).getPreferences(0).edit().putInt("controls10",controlMode).apply();}return true;
+     else if(i==5)world.improveNearby();else if(i==6)world.improveUnit(world.player,true);else if(i==7)switchPage(PAUSE);else if(i==8)audio.toggle();else{clearControls();controlMode=1-controlMode;((Activity)getContext()).getPreferences(0).edit().putInt("controls10",controlMode).apply();}return true;
     }
     if(world.player.archer&&b>=top+20&&b<bottom&&aimId<0&&!down(4)){aimId=id;fieldAim=true;aimAtScene(a,b);world.beginPlayerCharge();}
     return true;
