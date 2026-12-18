@@ -10,7 +10,7 @@ import static com.tro.dnt.tinysiege.BattleWorld.*;
 
 public class MainActivity extends Activity {
  Game game;
- public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(128);getWindow().getDecorView().setSystemUiVisibility(5894);game=new Game(this);setContentView(game);}
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(128);getWindow().getDecorView().setSystemUiVisibility(5894);game=new Game(this);setContentView(game);if(getIntent().getBooleanExtra("render_smoke",false))game.postDelayed(()->game.verifyBastionRendering(),700);}
  @Override public void onBackPressed(){if(game!=null&&game.backMenu())return;super.onBackPressed();}
  protected void onResume(){super.onResume();if(game!=null)game.resumeGame();}
  protected void onPause(){if(game!=null)game.pauseGame();super.onPause();}
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     float yy=y+44;menuButton(x,yy,w,42,"ИГРАТЬ",true,()->switchPage(MATCH));yy+=52;
     if(hasMatch&&world.outcome==0){menuButton(x,yy,w,38,"Продолжить бой",false,()->switchPage(PLAY));yy+=48;}
     menuButton(x,yy,w,38,"Настройки",false,()->{settingsReturn=HOME;switchPage(SETTINGS);});yy+=48;
-    menuButton(x,yy,w,38,"Выход",false,()->((Activity)getContext()).finish());centered("v0.15.7",W/2f,H-16,11,0xffa7b7b4);return;
+    menuButton(x,yy,w,38,"Выход",false,()->((Activity)getContext()).finish());centered("v0.15.8",W/2f,H-16,11,0xffa7b7b4);return;
    }
    if(page==PAUSE){float y=H/2f-105;centered("ПАУЗА",W/2f,y,26,0xffffd99a);y+=22;
     menuButton(x,y,w,37,"Продолжить",true,()->switchPage(PLAY));y+=46;
@@ -311,169 +311,42 @@ public class MainActivity extends Activity {
   void ironGate(float x,float y,float h,float open,int health,int max){if(health<=0)return;float top=y-h,visible=h*(1-open);if(visible<.5f)return;rect(x-9,top,18,h,0xff293735);rect(x-11,top-4,22,5,0xff8a9588);rect(x-8,top,16,visible,0xff46534f);for(int k=0;k<4;k++)rect(x-7+k*4,top,2,visible,0xff9aa79d);for(float yy=top+7;yy<top+visible;yy+=14)rect(x-8,yy,16,3,0xff69766f);if(health<max)cracks(x-8,top,16,Math.max(4,visible),(max-health)*5/max+1);}
   // Bastion concept: strict side-on cutaway. All deck and gate coordinates
   // are shared with the simulation; decorations never add invisible collision.
-  void bastionStone(float x,float y,float w,float h,int seed,boolean dark){
-   int mortar=dark?0xff354745:0xff3b4947;
-   rect(x,y,w,h,mortar);
-   for(int row=0;row<(int)Math.ceil(h/8);row++){
-    float yy=y+row*8,hh=Math.min(7,h-row*8);
-    for(int col=-1;col<(int)Math.ceil(w/13)+1;col++){
-     float start=col*13+(row%2==0?0:6),left=Math.max(0,start),right=Math.min(w,start+12);
-     if(right<=left||hh<1)continue;
-     int n=hash(seed+row*53+col*97)&3;
-     int base=dark?(n==0?0xff52605c:n==1?0xff485753:0xff4e5b56):(n==0?0xff929c90:n==1?0xff7a877e:n==2?0xff68776f:0xff838e83);
-     rect(x+left,yy,right-left,hh,base);
-     rect(x+left,yy,right-left,1,dark?0xff606f68:0xffb1b9a7);
-     if(hh>5&&right-left>5)rect(x+right-2,yy+2,1,hh-3,dark?0xff3c4b48:0xff58655e);
-     if(!dark&&n==2&&row>1&&col%3==0)rect(x+left+1,yy+hh-2,Math.min(4,right-left-1),2,0xff526a47);
-    }
-   }
-  }
-  void bastionBeam(float x,float y,float w,float h){
-   rect(x,y,w,h,0xff3d3128);rect(x+1,y+1,w-2,h-2,0xff896342);
-   rect(x+1,y+1,w-2,1,0xffc49a63);
-   for(float xx=x+4;xx<x+w-2;xx+=10)rect(xx,y+h-2,2,1,0xff5a4433);
-  }
-  void bastionBanner(float x,float y,int team,int h){
-   int co=teamColor(team);rect(x-7,y-2,14,3,0xff684932);
-   polygon(0xff35413d,x-6,y,x+6,y,x+6,y+h-3,x,y+h,x-6,y+h-3);
-   polygon(co,x-5,y+1,x+5,y+1,x+5,y+h-5,x,y+h-2,x-5,y+h-5);
-   rect(x-4,y+2,1,h-7,0xffd5bd79);rect(x+3,y+2,1,h-7,0xffd5bd79);
-   if(team!=0){rect(x-3,y+7,6,2,0xfff3dfad);rect(x-1,y+5,2,7,0xfff3dfad);}
-  }
-  void bastionCrate(float x,float y,int size){
-   rect(x,y-size,size,size,0xff493a2c);rect(x+1,y-size+1,size-2,size-2,0xff88613b);
-   rect(x+1,y-size+1,size-2,2,0xffc1965c);rect(x+2,y-size+2,2,size-4,0xffa47b49);
-   rect(x+size-3,y-size+2,1,size-4,0xff5a402d);
-   for(int i=2;i<size-2;i+=2)rect(x+i,y-size+i,2,2,0xffbc8b50);
-  }
-  void bastionRail(float x,float y,float w){
-   bastionBeam(x,y-3,w,4);bastionBeam(x,y-15,w,3);
-   for(float xx=x+1;xx<x+w-1;xx+=12){bastionBeam(xx,y-17,3,17);}
-  }
-  void bastionLadder(float x,float topY,float ground){
-   bastionBeam(x-4,topY,2,ground-topY);bastionBeam(x+3,topY,2,ground-topY);
-   for(float yy=topY+4;yy<ground;yy+=8){rect(x-4,yy,9,3,0xff4c382b);rect(x-3,yy,7,1,0xffc69b62);}
-  }
-  void bastionBrazier(float x,float y){
-   rect(x-6,y-4,12,4,0xff333b39);rect(x-7,y-5,14,2,0xff8c9184);rect(x-2,y,4,3,0xff4d5852);
-   for(int k=-1;k<=1;k++){float h=5+3*wave(visualTime*12+k*2+x);rect(x+k*3-1,y-5-h,3,h,0xffe78a32);rect(x+k*3,y-4-h,2,Math.max(1,h-2),0xffffd270);}
-  }
-  void bastionAwning(float x,float y,float w,int team){
-   // Cloth canopy and narrow supports are background scenery on the usable roof.
-   bastionBeam(x+2,y-21,3,21);bastionBeam(x+w-5,y-21,3,21);
-   int co=teamColor(team);polygon(0xff38453e,x-2,y-22,x+3,y-27,x+w-3,y-27,x+w+2,y-22,x+w+2,y-19,x-2,y-19);
-   rect(x,y-25,w,4,co);rect(x+1,y-25,w-2,1,0xffa2bbbd);rect(x,y-21,w,2,0xff444e4a);
-  }
-  void bastionGate(float gx,float y,float opened,int health){
-   // Actual portcullis at x +/-43; no facade-facing doors.
-   rect(gx-7,y-68,14,7,0xff3b4542);rect(gx-8,y-68,16,3,0xffa1aa9d);
-   if(health<=0)return;
-   float h=68*(1-opened);if(h<.5f)return;
-   c.save();c.clipRect(gx-6,y-68,gx+6,y-68+h);
-   for(int k=0;k<3;k++){float xx=gx-5+k*4;rect(xx,y-68,3,h,0xff46524f);rect(xx, y-68,1,h,0xffbac2b7);}
-   for(float yy=y-63;yy<y-68+h;yy+=12){rect(gx-6,yy,12,3,0xff59655e);rect(gx-5,yy,10,1,0xff9ba69a);}
-   c.restore();
-  }
-  boolean bastionFailed=false,firstFrame=true;
-  void outpost(Post o){
-   // Avoid drawing expensive off-screen structures. Menu uses the proven
-   // renderer, and live matches keep the new design.
-   if(o.x()<camX-140||o.x()>camX+W/zoom+140)return;
-   if(page!=PLAY||bastionFailed){legacyOutpost(o);return;}
-   int saved=c.save();
-   try{drawBastion(o);}catch(RuntimeException e){android.util.Log.e("TinySiege","Bastion renderer failed",e);bastionFailed=true;}finally{c.restoreToCount(saved);}
-   if(bastionFailed)legacyOutpost(o);
-  }
-  void legacyOutpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
+  final BastionArt bastionArt=new BastionArt();
+  int bastionsDrawn=0;
+  void outpost(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);
+   if(x<camX-140||x>camX+W/zoom+140)return;
    if(o.ruins){
     for(int k=0;k<11;k++){int h=hash(o.col*117+k*61);float xx=x-46+k*9,hh=5+(h&7);rect(xx,y-hh,9,hh,0xff444d47);rect(xx+1,y-hh+1,7,hh-2,0xff68756e);rect(xx+1,y-hh+1,6,2,0xff929b8e);}
     for(int k=0;k<8;k++){float phase=(world.time*.38f+k/8f)%1f;float xx=x-12+k%3*12+(float)Math.sin(phase*5+k)*9+phase*12;float yy=y-9-phase*61;int alpha=(int)(105*(1-phase));int shade=(alpha<<24)|0x52605d;float size=5+phase*9;rect(xx-size/2,yy,size,size,shade);rect(xx-size/2+2,yy-3,size-3,3,shade);}
     centered(o.name+" • разрушен",x,y-48,11,0xffbbb8aa);return;
    }
-
-   for(int k=0;k<o.stories()*3;k++)for(int seg=0;seg<5;seg++)if(o.masonry[k][seg]){
-    float xx=world.segmentX(o,seg)-10,yy=world.masonryY(o,k)-9;
-    if(o.level==2&&k>=3&&seg%2==1){rect(xx,yy,20,4,0xff737e79);rect(xx,yy,4,18,0xff69766e);continue;}
-    rect(xx,yy,20,18,0xff434c49);rect(xx+1,yy+1,18,16,((k+seg)%3==0)?0xff737e79:0xff65716b);rect(xx+2,yy+2,16,2,0xff899588);rect(xx+9,yy+8,1,8,0xff4d5951);cracks(xx,yy,20,18,(100-o.masonryHp[k][seg]+19)/20);
-   }
-   for(int k=0;k<o.stories();k++){float h=y-68-54*k;for(int seg=0;seg<5;seg++)if(o.floors[k][seg]){float xx=world.segmentX(o,seg)-10;rect(xx,h,20,7,0xff424b47);rect(xx+1,h,18,4,0xffa0aa9e);cracks(xx,h,20,7,(100-o.floorHp[k][seg]+19)/20);
-    if(k==o.stories()-1&&seg%2==0){rect(xx+2,h-10,14,10,0xff737e79);rect(xx+2,h-10,14,2,0xffa0aa9e);}
-   }}
-   if(!o.ruins){for(int side=0;side<2;side++){float gx=world.gateX(o,side);if(o.stories()>1&&o.masonry[3][side==0?0:4]){for(float yy=roof;yy<y-GATE_HEIGHT;yy+=14){float hh=Math.min(14,y-GATE_HEIGHT-yy);rect(gx-9,yy,18,hh,0xff65716b);rect(gx-8,yy+1,16,2,0xff899588);}}ironGate(gx,y,GATE_HEIGHT,o.gateAnim[side],o.gate,o.maxGate());}
-    for(int side:new int[]{-1,1}){float lx=x+side*35;rect(lx-5,roof,2,y-roof,0xff68756e);rect(lx+3,roof,2,y-roof,0xffa0aa9e);for(float yy=roof+2;yy<y;yy+=10)rect(lx-5,yy,10,2,0xffa0aa9e);torch(x+side*30,y-39);}
-    if(o.team!=0){rect(x-10,y-18,20,14,0xff344b3b);rect(x-2,y-16,4,10,0xffa0df9f);rect(x-5,y-13,10,4,0xffa0df9f);}
-   }
-   float label=o.ruins?y-35:roof-52;flag(x+23,label,o.team);rect(x-25,label-12,50,4,0xff27363b);rect(x-25,label-12,50*world.integrity(o),4,0xffd2a66a);
-   if(o.capturing!=0){rect(x-30,label-20,60,5,0xff293438);rect(x-30,label-20,60*o.progress,5,teamColor(o.capturing));}
-   centered(o.name+" • "+o.health+"/"+o.maxHealth()+" HP",x,label-25,11,0xffe5e1d0);centered("Ур. "+o.level,x,label-38,10,0xffcbd3ca);
-  }
-  void drawBastion(Post o){float x=o.x(),y=world.postY(o),roof=world.roofY(o);int co=teamColor(o.team);
-   if(o.ruins){
-    for(int k=0;k<11;k++){int h=hash(o.col*117+k*61);float xx=x-46+k*9,hh=5+(h&7);rect(xx,y-hh,9,hh,0xff444d47);rect(xx+1,y-hh+1,7,hh-2,0xff68756e);rect(xx+1,y-hh+1,6,2,0xff929b8e);}
-    for(int k=0;k<8;k++){float phase=(world.time*.38f+k/8f)%1f;float xx=x-12+k%3*12+(float)Math.sin(phase*5+k)*9+phase*12;float yy=y-9-phase*61;int alpha=(int)(105*(1-phase));int shade=(alpha<<24)|0x52605d;float size=5+phase*9;rect(xx-size/2,yy,size,size,shade);rect(xx-size/2+2,yy-3,size-3,3,shade);}
-    centered(o.name+" • разрушен",x,y-48,11,0xffbbb8aa);return;
-   }
-   int seed=o.col*131;
-   // Recessed, shadowed interior. The centre remains an unobstructed passage
-   // from either end, with a clearly visible walkable ground line.
-   rect(x-49,y-68,98,68,0xff374743);
-   bastionStone(x-34,y-64,68,63,seed+17,true);
-   rect(x-30,y-51,60,49,0xff354641);
-   rect(x-27,y-55,54,4,0xff354641);rect(x-23,y-59,46,4,0xff354641);
-   rect(x-30,y-3,60,3,0xff59634f);
-   // Stepped stone buttresses at the sides, not solid blocks across the lane.
-   for(int side:new int[]{-1,1}){
-    float gx=x+side*43,base=side<0?x-50:x+35;
-    bastionStone(base,y-61,15,61,seed+side,false);
-    float foot=side<0?x-54:x+35;
-    bastionStone(foot,y-12,19,12,seed+side*5,false);
-    bastionStone(base-1,y-66,17,7,seed+side*11,false);
-    rect(gx-2,y-53,4,8,0xff34413d);
-    bastionBanner(x+side*27,y-60,o.team,o.level==1?17:23);
-    torch(x+side*22,y-31);
-    bastionGate(gx,y,o.gateAnim[side],o.gate);
-   }
-   // Real deck segments remain aligned with the current physics engine.
-   for(int k=0;k<o.stories();k++){
-    float deck=y-68-54*k;
-    for(int seg=0;seg<5;seg++)if(o.floors[k][seg]){
-     float xx=world.segmentX(o,seg)-10;
-     bastionStone(xx,deck,20,8,seed+seg*17+k*73,false);
-     rect(xx,deck,20,2,0xffbec3af);
+   bastionArt.draw(c,o.level,o.team,x,y);bastionsDrawn++;
+   for(int side=0;side<2;side++){
+    float gx=world.gateX(o,side);
+    ironGate(gx,y,GATE_HEIGHT,o.gateAnim[side],o.gate,o.maxGate());
+    torch(x+(side==0?-21:21),y-29);
+    if(o.level==3){float xx=x+(side==0?-41:41),yy=roof-16;
+     for(int j=-1;j<=1;j++){float h=5+3*wave(visualTime*12+j*2+xx);rect(xx+j*3-1,yy-h,3,h,0xffe78a32);rect(xx+j*3,yy-h+2,2,Math.max(1,h-2),0xffffd270);}
     }
    }
-   if(o.level>=2){
-    float lower=y-68;
-    // Open second storey, with timber bracing and archer openings.
-    for(int seg=0;seg<5;seg++)if(o.masonry[3][seg]){
-     float xx=world.segmentX(o,seg)-10;
-     if(seg==0||seg==4){bastionStone(xx,roof+8,20,lower-roof-8,seed+seg*37,false);}
-     else{
-      if(o.level==3){rect(xx+1,roof+9,18,lower-roof-10,0xff475752);bastionStone(xx+1,roof+9,18,12,seed+seg*9,true);rect(xx+3,roof+25,14,23,0xff719298);}
-      bastionBeam(xx,roof+8,3,lower-roof-8);
-      bastionBeam(xx+3,lower-11,17,3);
-      polygon(0xff76563a,xx+3,roof+8,xx+13,roof+8,xx+3,roof+18);
-     }
-    }
-    bastionRail(x-30,lower,60);
-    bastionBanner(x,lower-16,o.team,16);
-   }
-   // Keep the top platform wide, not a decorative inaccessible third floor.
-   bastionRail(x-48,roof,96);
-   for(int side:new int[]{-1,1}){
-    float end=x+side*41;
-    bastionStone(end-9,roof-(o.level==3?12:8),18,o.level==3?12:8,seed+side*7,false);
-    if(o.level==3){bastionStone(end-10,roof-16,7,5,seed+side*12,false);bastionStone(end+3,roof-16,7,5,seed+side*13,false);bastionBrazier(end,roof-16);}
-    bastionLadder(x+side*39,roof,y);
-   }
-   if(o.level==2){bastionAwning(x-17,roof,34,o.team);}
-   if(o.level==3){bastionAwning(x-34,roof,26,o.team);bastionAwning(x+8,roof,26,o.team);}
-   bastionCrate(x-30,y,11);if(o.level>=2)bastionCrate(x+17,y,10);
-   if(o.team!=0){rect(x-10,y-18,20,14,0xff263a30);rect(x-9,y-17,18,12,0xff3a5940);rect(x-2,y-16,4,10,0xffa0df9f);rect(x-5,y-13,10,4,0xffa0df9f);}
    float label=roof-52;flag(x-4,label,o.team);
    rect(x-35,label-11,70,5,0xff24383b);rect(x-34,label-10,68*world.integrity(o),3,0xffd2a66a);
    if(o.capturing!=0){rect(x-35,label-20,70,5,0xff293438);rect(x-35,label-20,70*o.progress,5,teamColor(o.capturing));}
    centered(o.name+" • "+o.health+"/"+o.maxHealth()+" HP",x,label-25,11,0xffe5e1d0);centered("Ур. "+o.level,x,label-38,10,0xffcbd3ca);
+  }
+  // Opt-in emulator smoke test; normal launches never alter the match.
+  void verifyBastionRendering(){
+   if(bitmap==null||c==null)throw new IllegalStateException("View not laid out");
+   BastionArt.selfTest();
+   Post o=world.posts.get(1);int level=o.level,team=o.team,gate=o.gate;float oldX=camX,oldY=camY;
+   camX=o.x()-W/(2*zoom);camY=world.postY(o)-(bottom-top)*.7f/zoom;
+   for(int l=1;l<=3;l++)for(int t=-1;t<=1;t++){
+    o.level=l;o.team=t;o.gate=t==0?0:o.maxGate();int before=bastionsDrawn;
+    scene();if(bastionsDrawn<=before)throw new AssertionError("Bastion was not drawn");
+   }
+   o.level=level;o.team=team;o.gate=gate;camX=oldX;camY=oldY;
+   android.util.Log.i("TinySiege","PASS: all nine bastion sprites rendered through actual scene");
+   invalidate();
   }
   void aimPreview(){Unit u=world.player;if(!u.archer||u.hp<=0||(!world.aimLocked&&!u.charging))return;
    float[] a=world.manualTrajectory(u);int color=u.charging&&u.charge>=CHARGE_TIME?0xffa4f4d0:0xfff8e6ab;
