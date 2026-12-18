@@ -45,23 +45,44 @@ final class KnightArt {
  // New locomotion is articulated: the torso stays upright while the feet
  // alternate contact and swing phases. All drawing uses the sprite's pixel grid.
  void pixel(Canvas c,int x,int y,int w,int h,int color){paint.setColor(color);c.drawRect(x-22,y-35,x-22+w,y-35+h,paint);paint.setColor(Color.WHITE);}
- void leg(Canvas c,int hip,int knee,int foot,int footY,boolean far){
-  int dark=0xff252a30,mid=far?0xff515b63:0xff89959c,light=far?0xff69747b:0xffb3bec2;
-  int ky=29-(35-footY)/2;
-  for(int n=0;n<5;n++){float t=n/4f;int x=Math.round(hip+(knee-hip)*t),y=Math.round(25+(ky-25)*t);pixel(c,x-1,y,4,3,dark);pixel(c,x,y,2,2,mid);}
-  for(int n=0;n<5;n++){float t=n/4f;int x=Math.round(knee+(foot-knee)*t),y=Math.round(ky+(footY-3-ky)*t);pixel(c,x-1,y,4,3,dark);pixel(c,x,y,2,2,mid);}
-  pixel(c,foot-1,footY-3,6,3,dark);pixel(c,foot,footY-3,4,1,light);
+ void leg(Canvas c,Unit u,int hip,int foot,int footY,boolean far){
+  // Short legs with a bent knee; feet never rotate. Stance slides backward
+  // relative to the moving body, swing returns forward above the ground.
+  int dark=0xff292629,mid=u.archer?(far?0xff60462e:0xff80603c):(far?0xff54565e:0xff85858e),light=u.archer?0xffb18a52:0xffb7b7bd;
+  int knee=Math.round(hip+(foot-hip)*.48f)+(footY<34?1:0),ky=30-(35-footY)/2;
+  for(int n=0;n<=3;n++){float t=n/3f;int x=Math.round(hip+(knee-hip)*t),y=Math.round(27+(ky-27)*t);pixel(c,x-1,y-1,4,3,dark);pixel(c,x,y,2,2,mid);}
+  for(int n=0;n<=3;n++){float t=n/3f;int x=Math.round(knee+(foot-knee)*t),y=Math.round(ky+(footY-3-ky)*t);pixel(c,x-1,y,4,3,dark);pixel(c,x,y,2,2,mid);}
+  pixel(c,foot-1,footY-3,6,3,dark);pixel(c,foot,footY-3,4,2,mid);pixel(c,foot+1,footY-3,3,1,light);
  }
  void runFrame(Canvas c,Unit u,int phase){
-  // Eight contact/passing/lift phases, two independently animated boots.
-  int[] foot={11,13,16,20,25,24,21,16},lift={35,35,35,35,35,32,30,32};
+  // Contact -> passing -> toe-off -> forward swing. The feet travel in
+  // opposite phases, but the planted foot always sweeps FRONT TO BACK.
+  int[] offsets={4,2,0,-2,-4,-3,0,3};
+  int[] soles={35,35,35,35,35,33,32,33};
   int a=phase&7,b=(a+4)&7;
-  leg(c,17,(17+foot[b])/2,foot[b],lift[b],true);
-  leg(c,20,(20+foot[a])/2,foot[a],lift[a],false);
-  region(c,u.team,u.archer,0,0,0,W,26,0,0);
-  // Preserve the lower part of the weapon, not the old legs.
-  if(u.archer)region(c,u.team,true,0,27,26,W,H,0,0);
-  else region(c,u.team,false,0,25,26,37,34,0,0);
+  leg(c,u,17,17+offsets[b],soles[b],true);
+  leg(c,u,21,21+offsets[a],soles[a],false);
+  // Keep the original torso, armor and weapon. A tiny upper-body bounce
+  // at each contact is independent of the grounded boots.
+  int bob=(a==0||a==4)?1:0;
+  region(c,u.team,u.archer,0,0,0,W,28,0,bob);
+  if(u.archer){
+   // Only the bow's lower edge, not the original rear boot.
+   region(c,u.team,true,0,31,28,37,32,0,bob);
+   region(c,u.team,true,0,28,32,36,35,0,bob);
+  }else{
+   // Preserve the shield silhouette below the hip.
+   region(c,u.team,false,0,26,28,36,31,0,bob);
+   region(c,u.team,false,0,23,31,34,34,0,bob);
+  }
+ }
+ void idleFrame(Canvas c,Unit u,float time){
+  // Visible two-to-three pixel chest/shoulder motion; boots stay anchored.
+  int rise=Math.round(1.5f*(1+(float)Math.sin(time*3.1f+u.x*.009f)));
+  region(c,u.team,u.archer,0,0,28,W,H,0,0);
+  int row=u.archer?H:0;src.set(0,row,W,row+28);
+  dst.set(-22,-35-rise,W-22,28-35);
+  c.drawBitmap(atlas[u.team==1?0:1],src,dst,paint);
  }
  void raisedShield(Canvas c,int team,int lift){
   // The lowered shield is never drawn in this pose: one shield, lifted over the visor.
@@ -91,13 +112,13 @@ final class KnightArt {
    else if(u.windup>0)index=u.windup>.18f?3:4;
    else if(u.shootFlash>0)index=5;
    else if(!u.grounded&&!u.climbing)index=2;
-   else if(walking){runFrame(c,u,(int)(u.walk/11f));c.restore();return;}
+   else if(walking){runFrame(c,u,(int)(u.walk/12.5f));c.restore();return;}
   }else if(u.slamming||u.slamFlash>0||u.dash>0)index=5;
   else if(u.charging||u.windup>0)index=4;
   else if(u.slashFlash>0)index=5;
   else if(!u.grounded&&!u.climbing)index=2;
-  else if(walking){runFrame(c,u,(int)(u.walk/11f));c.restore();return;}
-  if(index==0){int breath=(int)((time*1.65f+u.x*.007f)%4);int dy=breath==1||breath==2?-1:0;region(c,u.team,u.archer,0,0,25,W,H,0,0);region(c,u.team,u.archer,0,0,0,W,25,0,dy);if(dy<0)region(c,u.team,u.archer,0,12,24,24,26,0,0);}else region(c,u.team,u.archer,index,0,0,W,H,0,0);c.restore();
+  else if(walking){runFrame(c,u,(int)(u.walk/12.5f));c.restore();return;}
+  if(index==0)idleFrame(c,u,time);else region(c,u.team,u.archer,index,0,0,W,H,0,0);c.restore();
  }
  void corpses(Canvas c,float time){for(Fall f:fallen){float t=time-f.born;paint.setAlpha((int)(255*Math.max(0,Math.min(1,(1.8f-t)/.4f))));frame(c,f.team,f.archer,t<.22f?7:8,f.x,f.y,f.face);paint.setAlpha(255);}}
 }
