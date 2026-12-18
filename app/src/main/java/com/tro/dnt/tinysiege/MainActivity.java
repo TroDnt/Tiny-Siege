@@ -80,14 +80,35 @@ public class MainActivity extends Activity {
    for(int x=0;x<W;x+=4){float q=x+camX*par;float yy=base-amp*(.58f*smoothNoise(q/105,seed)+.30f*smoothNoise(q/37,seed+231)+.12f*smoothNoise(q/12,seed+529));if(noise((int)(q/4)+seed)>.65f)rect(x,(int)(yy/2)*2,4,2,highlight);}
   }
   void cloud(float x,float y,float size,int seed,int shade,int light){
-   // One coherent silhouette, with rounded pixel-stepped lobes and a shaded underside.
-   float left=x-size*.52f,right=x+size*.52f,base=y+size*.09f;
+   // Soft, chunky cumulus silhouettes drawn on a two-pixel grid.
+   // Distant wisps keep their old muted palette; nearer clouds are taller
+   // and have a warm crown, cool body and a darker scalloped base.
+   boolean near=size>100;
+   int middle=blend(shade,light,.52f),bright=near?0xfffff3d8:light;
+   float left=x-size*.56f,right=x+size*.56f;
+   if(right<0||left>W)return;
    for(float xx=left;xx<right;xx+=2){
-    float t=(xx-x)/size;float envelope=(float)Math.sqrt(Math.max(0,1-t*t*3.65f));
-    float lobe=.0f;for(int k=0;k<4;k++){float center=-.33f+k*.22f+(noise(seed+k*17)-.5f)*.10f;float d=(t-center)/(.18f+noise(seed+k*23)*.11f);lobe=Math.max(lobe,(float)Math.sqrt(Math.max(0,1-d*d))*(.12f+noise(seed+k*11+5)*.11f));}
-    float topY=(float)Math.floor((y-size*(.035f*envelope+lobe))/2)*2;
-    float bottomY=(float)Math.ceil((base-size*.08f*(1-envelope))/2)*2;
-    rect(xx,topY,2,bottomY-topY,shade);rect(xx,topY,2,Math.max(2,(bottomY-topY)*.63f),light);
+    float t=(xx-x)/size,edge=(float)Math.sqrt(Math.max(0,1-t*t*3.28f));
+    float crown=0,base=0;
+    for(int k=0;k<5;k++){
+     float center=-.42f+k*.21f+(noise(seed+k*17)-.5f)*.075f;
+     float width=.15f+noise(seed+k*23)*.085f;
+     float d=(t-center)/width;
+     float arc=(float)Math.sqrt(Math.max(0,1-d*d));
+     float peak=(near?.16f:.085f)+noise(seed+k*11+5)*(near?.15f:.075f);
+     crown=Math.max(crown,arc*peak);
+     float low=(t-center)/(width*1.28f);base=Math.max(base,(float)Math.sqrt(Math.max(0,1-low*low))*(.035f+noise(seed+67+k)*.035f));
+    }
+    if(edge<=0||crown<=0)continue;
+    float topY=(float)Math.floor((y-size*(.025f*edge+crown))/2)*2;
+    float bottomY=(float)Math.ceil((y+size*(.025f*edge+base))/2)*2;
+    float h=bottomY-topY;
+    rect(xx,topY,2,h,shade);
+    float upper=near?.68f:.74f;
+    float mid=(float)Math.floor((h*upper)/2)*2;
+    rect(xx,topY,2,Math.max(2,mid),middle);
+    rect(xx,topY,2,Math.max(2,(float)Math.floor(h*.46f/2)*2),light);
+    if(near){float lit=(float)Math.floor((h*(.14f+.10f*edge))/2)*2;rect(xx,topY,2,Math.max(2,lit),bright);}
    }
   }
   void distantPine(float x,float y,float h,int co,int edge,int seed){
@@ -107,10 +128,14 @@ public class MainActivity extends Activity {
    for(int y=0;y<vh;y+=3){float t=y/Math.max(1,vh);int col=t<.63f?blend(0xff537da0,0xffa4c5c6,t/.63f):blend(0xffa4c5c6,0xffe6d7ab,(t-.63f)/.37f);rect(0,top+y,W,3,col);}
    float sx=W*.74f-camX*.018f,sy=top+vh*.18f;
    p.setColor(0x12ffe8af);c.drawCircle(sx,sy,45,p);p.setColor(0x20ffe9b5);c.drawCircle(sx,sy,31,p);p.setColor(0xfff8dfa2);c.drawCircle(sx,sy,20,p);
-   float cloudSpan=W+460;
-   for(int layer=0;layer<2;layer++)for(int i=0;i<3;i++){int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?.35f:12.5f)-camX*(layer==0?.008f:.22f);float x=((i*cloudSpan/3+travel)%cloudSpan+cloudSpan)%cloudSpan-180;
-    float y=top+vh*(layer==0?.10f+noise(seed)*.22f:.18f+noise(seed)*.27f)+wave(visualTime*.25f+i)*(layer==0?.25f:2);float size=(layer==0?38:110)*(1+noise(seed+7)*.40f);
-    cloud(x,y,size,seed,layer==0?0xff98b6c0:0xffccd5ce,layer==0?0xffaec8ce:0xffeee6d0);}
+   for(int layer=0;layer<2;layer++)for(int i=0;i<3;i++){
+    float span=W+(layer==0?460:640),margin=layer==0?180:300;
+    int seed=41+i*31+layer*103;float travel=visualTime*(layer==0?.35f:10.5f+noise(seed+93)*3)-camX*(layer==0?.008f:.22f);
+    float x=((i*span/3+travel)%span+span)%span-margin;
+    float y=top+vh*(layer==0?.10f+noise(seed)*.22f:.19f+noise(seed)*.25f)+wave(visualTime*.22f+i)*(layer==0?.25f:1.6f);
+    float size=(layer==0?38:172)*(1+noise(seed+7)*.42f);
+    cloud(x,y,size,seed,layer==0?0xff98b6c0:0xffb7ced2,layer==0?0xffaec8ce:0xfff0e8d4);
+   }
    ridge(land+32,Math.max(85,vh*.35f),.075f,310,0xff91a9b5,0xffa8bac3);
    ridge(land+43,Math.max(72,vh*.27f),.14f,487,0xff79969d,0xff8ca6aa);
    // Ruins and a village sit behind the forest; their position is world anchored.
