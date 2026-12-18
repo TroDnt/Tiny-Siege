@@ -4,7 +4,7 @@ import android.media.*;
 import java.io.*;
 import java.util.*;
 final class SiegeAudio {
- static final int RATE=22050; AudioTrack music; SoundPool pool; int[] ids=new int[7]; boolean muted=false,active=false;
+ static final int RATE=22050; AudioTrack music; SoundPool pool; int[] ids=new int[7]; boolean muted=false,active=false;float musicVolume=.7f,effectsVolume=1f;
  SoundPool voices; final int[][] voiceIds=new int[5][4]; final Set<Integer> ready=Collections.synchronizedSet(new HashSet<Integer>()); final Random voiceRandom=new Random(412); final WeakHashMap<BattleWorld.Unit,Integer> previousHp=new WeakHashMap<>(); final WeakHashMap<BattleWorld.Unit,String> previousAction=new WeakHashMap<>(); float lastVoice=-20,lastTime=-1; int voiceStream;
  SiegeAudio(Context ctx){
  try{
@@ -42,7 +42,7 @@ final class SiegeAudio {
    float distance=Math.abs(u.x-w.player.x)+Math.abs(u.y-w.player.y)*.65f;float score=distance-(k==3?35:0);
    if(distance<250&&score<best){chosen=u;kind=k;best=score;}}
   if(chosen==null||w.time-lastVoice<1.6f)return;int id=voiceIds[kind][voiceRandom.nextInt(4)];if(id==0||!ready.contains(id))return;
-  float distance=Math.abs(chosen.x-w.player.x),volume=.42f*(1-distance/430);float pan=Math.max(-.55f,Math.min(.55f,(chosen.x-w.player.x)/240));float pitch=(chosen.archer?1.12f:.88f)+(voiceRandom.nextFloat()-.5f)*.10f;
+  float distance=Math.abs(chosen.x-w.player.x),volume=effectsVolume*.42f*(1-distance/430);float pan=Math.max(-.55f,Math.min(.55f,(chosen.x-w.player.x)/240));float pitch=(chosen.archer?1.12f:.88f)+(voiceRandom.nextFloat()-.5f)*.10f;
   if(voiceStream!=0)voices.stop(voiceStream);voiceStream=voices.play(id,volume*(1-Math.max(0,pan)),volume*(1+Math.min(0,pan)),1,0,pitch);if(voiceStream!=0)lastVoice=w.time;
  }
  static double hz(int midi){return 440*Math.pow(2,(midi-69)/12.0);}
@@ -64,7 +64,8 @@ final class SiegeAudio {
  }
  static void little(DataOutputStream o,int n,int bytes)throws IOException{for(int i=0;i<bytes;i++)o.writeByte(n>>(8*i));}
  static void writeWav(File f,short[] a)throws IOException{try(DataOutputStream o=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(f)))){o.writeBytes("RIFF");little(o,36+a.length*2,4);o.writeBytes("WAVEfmt ");little(o,16,4);little(o,1,2);little(o,1,2);little(o,RATE,4);little(o,RATE*2,4);little(o,2,2);little(o,16,2);o.writeBytes("data");little(o,a.length*2,4);for(short n:a)little(o,n,2);}}
- void play(int n){if(active&&!muted&&pool!=null&&ids[n]!=0)pool.play(ids[n],n==2?.48f:.68f,n==2?.48f:.68f,1,0,1);}
+ void setVolumes(float m,float e){musicVolume=Math.max(0,Math.min(1,m));effectsVolume=Math.max(0,Math.min(1,e));if(music!=null)try{music.setVolume(.88f*musicVolume);}catch(Exception ignored){}if(effectsVolume==0&&voices!=null&&voiceStream!=0)voices.stop(voiceStream);}
+ void play(int n){if(active&&!muted&&effectsVolume>0&&pool!=null&&ids[n]!=0){float v=(n==2?.48f:.68f)*effectsVolume;pool.play(ids[n],v,v,1,0,1);}}
  void resume(){active=true;if(music!=null&&!muted)try{music.play();}catch(Exception ignored){}}
  void pause(){active=false;if(music!=null)try{music.pause();}catch(Exception ignored){}if(pool!=null)pool.autoPause();if(voices!=null&&voiceStream!=0)voices.stop(voiceStream);}
  void toggle(){muted=!muted;if(muted&&voices!=null&&voiceStream!=0)voices.stop(voiceStream);if(music!=null)try{if(muted)music.pause();else if(active)music.play();}catch(Exception ignored){}}
