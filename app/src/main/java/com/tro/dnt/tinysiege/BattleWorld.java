@@ -360,6 +360,7 @@ final class BattleWorld {
     if(arrowSolid(a.x,a.y,a.shooter.team)){arrowImpact(a);dust(a.x,a.y,0xffbf9d6c,3);done=true;break;}
     for(Unit v:units)if(arrowUnit(a,v)){done=true;break;}
     if(!done&&arrowUnit(a,player))done=true;
+    if(!done){int enemy=-a.shooter.team,idx=castleIndex(enemy),side=a.vx>=0?0:1;float cx=coreX(enemy),cy=coreY(enemy);if(castleGates[idx][side]==0&&Math.abs(a.x-cx)<12&&a.y>=cy-39&&a.y<=cy-9){if(enemy==1)blue-=Math.max(2,a.strength/2);else red-=Math.max(2,a.strength/2);award(a.shooter,1);dust(a.x,a.y,0xffd7d7a8,4);done=true;}}
    }
    if(done)arrows.remove(i);
   }
@@ -392,7 +393,9 @@ final class BattleWorld {
   Unit lead=null;float far=-Float.MAX_VALUE;for(Unit q:units)if(q.team==u.team&&!q.archer&&q.hp>0&&q.x*u.team>far){far=q.x*u.team;lead=q;}
   if(u.team==1&&player.hp>0&&!player.archer&&player.x>far){lead=player;}
   Post obj=objective(u.team);float goal=obj!=null?obj.x()-u.team*40:coreX(-u.team)-u.team*100;
-  if(lead!=null)goal=lead.x-u.team*64; if(obj!=null&&obj.team!=0&&Math.abs(obj.x()-u.x)<145&&u.attack<=0&&u.grounded){u.face=obj.x()>=u.x?1:-1;u.vx=0;u.attack=BOW_CD;launch(u,new float[]{u.x+u.face*10,u.y-20,u.face*ARROW_SPEED,0});u.action="Обстрел форта";move(u,dt);return;}
+  if(lead!=null)goal=lead.x-u.team*64;
+  if(obj==null&&(u.team==1?allyMix:enemyMix)==2){int enemy=-u.team,idx=castleIndex(enemy),side=u.team==1?0:1;float gx=castleGateX(enemy,side);boolean closed=castleGates[idx][side]>0;float target=closed?gx:coreX(enemy);goal=closed?gx-u.team*32:coreX(enemy)-u.team*25;if(Math.abs(u.x-target)<85&&Math.abs(u.y-coreY(enemy))<52&&u.grounded){u.face=target>=u.x?1:-1;u.vx=0;if(u.attack<=0){u.attack=BOW_CD+.18f;launch(u,new float[]{u.x+u.face*10,u.y-21,u.face*ARROW_SPEED,0});}u.action="Обстрел замка";move(u,dt);return;}}
+  if(obj!=null&&obj.team!=0&&Math.abs(obj.x()-u.x)<145&&u.attack<=0&&u.grounded){u.face=obj.x()>=u.x?1:-1;u.vx=0;u.attack=BOW_CD;launch(u,new float[]{u.x+u.face*10,u.y-20,u.face*ARROW_SPEED,0});u.action="Обстрел форта";move(u,dt);return;}
   for(Post p:posts)if(Math.abs(u.x-p.x())<49&&Math.abs(u.y-roofY(p))<3){goal=p.x()+u.team*65;break;}
   if(obj!=null&&(obj.team==0||obj.gate==0)&&Math.abs(obj.x()-u.x)<100)goal=obj.x();
   if(Math.abs(goal-u.x)<9){u.vx=0;u.action="Поддержка";move(u,dt);return;}
@@ -614,6 +617,7 @@ final class BattleWorld {
   w.reset();Post targetPost=w.posts.get(0);targetPost.team=-1;Unit bomber=new Unit(1,false);w.placeUnit(bomber,w.gateX(targetPost,0)-65);bomber.bombs=1;int oldHP=targetPost.health;w.aiBomb(bomber);check(w.bombs.size()==1,"knight uses siege bomb");for(int n=0;n<60;n++)w.updateBombs(1f/60);check(targetPost.health<oldHP,"siege bomb damages overall fort HP");
   w.reset();w.configure(0,2,1,2,0,1);w.reset();check(w.player.archer&&w.cap(1)==1&&w.cap(-1)==2&&!w.spawn(1),"custom match setup and starting class");check(w.spawn(-1)&&w.units.get(0).archer,"archer-only enemy team");w.units.get(0).x-=60;check(w.spawn(-1)&&!w.spawn(-1),"custom enemy cap");check(w.aiLevel(w.units.get(0))==0&&w.aiLevel(w.player)==1,"difficulty only affects opponent");
   w.configure(2,1,1,1,2,0);w.reset();check(w.spawn(1)&&!w.units.get(0).archer&&w.aiLevel(new Unit(-1,false))==2,"sword-only allies and hard enemy AI");
+  w.configure(1,1,2,2,1,0);w.reset();for(Post q:w.posts)q.team=1;Unit siegeBow=new Unit(1,false);siegeBow.archer=true;float gx=w.castleGateX(-1,0);w.placeUnit(siegeBow,gx-32);w.archerAI(siegeBow,1f/60);check(!w.arrows.isEmpty(),"archer-only army can attack castle gate");for(int n=0;n<30;n++)w.flyArrows(1f/60);check(w.castleGates[w.castleIndex(-1)][0]<200,"archer siege damages gate");w.arrows.clear();w.castleGates[w.castleIndex(-1)][0]=0;w.placeUnit(siegeBow,w.coreX(-1)-25);siegeBow.attack=0;w.archerAI(siegeBow,1f/60);for(int n=0;n<30;n++)w.flyArrows(1f/60);check(w.red<300,"archers can finish breached castle");
   System.out.println("PASS: configurable match setup, three capture points, permanent ruins, AI siege bombs and prior regressions");
  }
 }
