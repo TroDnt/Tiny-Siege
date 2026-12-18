@@ -8,9 +8,9 @@ import java.util.Arrays;
 /** Cached pixel sprites. Coordinates are shared with BattleWorld's two decks
  * and side gates; only the artwork changes, not the collision geometry. */
 final class BastionArt {
- static final int W=124,H=170,CX=62,GROUND=165;
+ static final int W=256,H=178,CX=128,GROUND=170;
  static final int DARK=0xff333e3d, MORTAR=0xff414c47, EDGE=0xffa5ad9e;
- static final int[] STONE={0xff707d74,0xff7b877c,0xff8d988a,0xff647269};
+ static final int[] STONE={0xff70776f,0xff81887e,0xff90988b,0xff606c64};
  static final int WOOD=0xff8c623b,WOOD_DARK=0xff49372a,WOOD_LIGHT=0xffc89b60;
  final Bitmap[][] sprites=new Bitmap[3][3];
  final Paint paint=new Paint();
@@ -45,40 +45,70 @@ final class BastionArt {
  static int[] make(int level,int team){
   Pixels p=new Pixels();int x=CX,g=GROUND,d=g-68,roof=level==1?d:d-54;
   int co=team==0?0xff3979ae:team==1?0xffb45146:0xffbca577;
-  // Broad stone arch lintel: its open centre shows the real landscape.
-  // The narrow side pillars are the background frame, with actual gates
-  // separately animated at x +/-43. No facade facing the camera.
-  p.stone(x-50,d+8,18,60,1);p.stone(x+32,d+8,18,60,2);
-  p.stone(x-54,g-12,22,12,3);p.stone(x+32,g-12,22,12,1);
-  p.stone(x-52,d+8,104,12,2);
-  for(int k=0;k<4;k++){int xx=29-k*3,yy=d+19+k*4;p.stone(x-32,yy,Math.max(3,xx-17),4,k);p.stone(x+32-Math.max(3,xx-17),yy,Math.max(3,xx-17),4,k+1);}
-  p.deck(x-50,d,100);
-  // Stout horizontal bastion silhouettes at every level.
-  if(level>1){
-   p.stone(x-50,roof+8,20,54-8,2);p.stone(x+30,roof+8,20,54-8,1);
-   p.beam(x-30,roof+8,60,5);
-   for(int j=-1;j<=1;j++){int q=x+j*20;p.beam(q-1,roof+13,3,39);for(int k=0;k<8;k++){p.r(q+2+k,roof+13+k,2,2,WOOD);}}
-   p.rail(x-30,d,60);
-   if(level==3){p.stone(x-30,roof+13,60,9,2);p.stone(x-30,d-18,60,9,1);p.stone(x-12,roof+22,5,14,3);p.stone(x+7,roof+22,5,14,1);}
-   p.deck(x-50,roof,100);
-  }
-  p.rail(x-48,roof,96);
+  // Broad bastion: stone abutments on either side of a genuinely transparent
+  // open passage. Side gates at +/-100, decks at +/-110, ladders +/-92.
+  // Thick, stepped buttresses are masonry, not vertical wooden scaffolds.
   for(int side:new int[]{-1,1}){
-   int end=x+side*41;
-   if(level==3){p.stone(end-12,roof-10,24,18,side);p.stone(end-12,roof-17,7,7,1);p.stone(end+5,roof-17,7,7,2);p.brazier(end,roof-10);}
-   else{p.stone(end-9,roof-8,18,10,side);p.stone(end-9,roof-12,5,4,2);p.stone(end+4,roof-12,5,4,1);}
-   p.ladder(x+side*39,roof,g);
-   p.banner(x+side*25-5,d+10,level==1?17:23,co);
+   int l=side<0?x-110:x+63;
+   p.stone(l,d+9,47,59,side+3);
+   int foot=side<0?x-118:x+63;
+   p.stone(foot,g-12,55,12,side+5);
+   p.stone(side<0?x-114:x+63,g-25,51,13,side+6);
+   p.stone(side<0?x-111:x+64,g-38,47,13,side+1);
+   p.r(side<0?x-111:x+109,g-12,2,12,DARK);
+   // A narrow slit is behind the fighter, never a face-on door.
+   int slit=x+side*80;p.r(slit-3,g-45,6,14,DARK);p.r(slit-2,g-44,2,11,0xff53625a);
+   p.banner(x+side*67-5,d+18,level==1?23:27,co);
   }
-  if(level==2)p.awning(x-18,roof,36,co);
-  if(level==3){p.awning(x-34,roof,27,co);p.awning(x+7,roof,27,co);p.banner(x-5,roof+11,18,co);}
-  p.crate(x-29,g);if(level>1)p.crate(x+19,g);
+  // Stone arch across the opening, with individually stepped voussoirs.
+  p.stone(x-110,d+8,220,12,3);
+  for(int k=0;k<4;k++){
+   int arch=63-k*0+22-k*6,yy=d+20+k*5,ww=Math.max(4,arch-63);
+   p.stone(x-63,yy,ww,5,k+2);p.stone(x+63-ww,yy,ww,5,k+1);
+  }
+  p.deck(x-110,d,220);
+  if(level>1){
+   // Full width bridge-like upper floor; solid end towers with broad open
+   // central firing gallery. At level 3, end towers have stone crenels.
+   p.stone(x-110,roof+8,42,46,2);p.stone(x+68,roof+8,42,46,3);
+   p.beam(x-68,roof+8,136,6);
+   for(int j=-2;j<=2;j++){
+    int q=x+j*27;p.beam(q-2,roof+14,4,36);
+    for(int k=0;k<9;k++){p.r(q+2+k,roof+14+k,2,2,WOOD);}
+   }
+   p.rail(x-68,d,136);
+   if(level==3){
+    p.stone(x-68,roof+14,136,11,2);p.stone(x-68,d-17,136,9,1);
+    p.stone(x-26,roof+25,7,12,3);p.stone(x+19,roof+25,7,12,1);
+    p.banner(x-5,roof+15,19,co);
+   }
+   p.deck(x-110,roof,220);
+  }
+  // Horizontal silhouette, heavy stone ends, open railing and supply shelters.
+  p.rail(x-108,roof,216);
+  for(int side:new int[]{-1,1}){
+   int end=x+side*96;
+   int wide=level==3?36:28;
+   p.stone(end-wide/2,roof-10,wide,18,side+4);
+   p.stone(end-wide/2,roof-17,8,7,2);
+   p.stone(end+wide/2-8,roof-17,8,7,1);
+   if(level==3){p.stone(end-wide/2-2,roof-20,wide+4,5,side+2);p.brazier(end,roof-20);}
+   p.ladder(x+side*92,roof,g);
+  }
+  if(level==2){p.awning(x-76,roof,42,co);p.awning(x+34,roof,42,co);}
+  if(level==3){p.awning(x-75,roof,48,co);p.awning(x+27,roof,48,co);}
+  for(int side:new int[]{-1,1}){
+   p.crate(x+side*49-5,g);
+   if(level>=2)p.crate(x+side*62-5,g-2);
+   // Moss at the feet; irregular, chunky pixels.
+   for(int k=0;k<5;k++){int xx=x+side*(98+k*3);p.r(xx,g-3-k%2,3,3+k%2,0xff617b48);p.r(xx,g-4-k%2,2,1,0xff91a363);}
+  }
   if(team!=2){p.r(x-8,g-17,16,13,0xff355141);p.r(x-2,g-15,4,9,0xffa0df9f);p.r(x-5,g-12,10,3,0xffa0df9f);}
   return p.a;
  }
  static void selfTest(){
   for(int l=1;l<=3;l++)for(int t=0;t<3;t++){
-   int[] a=make(l,t);if(a.length!=W*H||a[(GROUND-32)*W+CX]!=0||a[(GROUND-68)*W+CX]==0)throw new AssertionError("Bastion passage/deck "+l+"/"+t);
+   int[] a=make(l,t);if(a.length!=W*H||a[(GROUND-32)*W+CX]!=0||a[(GROUND-68)*W+CX]==0||a[(GROUND-68)*W+CX+100]==0||a[(GROUND-68)*W+CX-100]==0)throw new AssertionError("Bastion passage/deck "+l+"/"+t);
   }
  }
 }
