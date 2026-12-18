@@ -64,17 +64,19 @@ final class KnightArt {
   leg(c,u,21,21+offsets[a],soles[a],false);
   // Keep the original torso, armor and weapon. A tiny upper-body bounce
   // at each contact is independent of the grounded boots.
-  int bob=(a==0||a==4)?1:0;
-  region(c,u.team,u.archer,0,0,0,W,28,0,bob);
+  // Upper body moves independently around the hip; legs remain planted.
+  float cycle=a*(float)Math.PI/4f;
+  int bob=Math.round((float)Math.cos(cycle*2)*1.15f);
+  c.save();c.translate(0,bob);c.rotate(3.5f+2.0f*(float)Math.sin(cycle),-2,-8);
+  region(c,u.team,u.archer,0,0,0,W,28,0,0);
   if(u.archer){
-   // Only the bow's lower edge, not the original rear boot.
-   region(c,u.team,true,0,31,28,37,32,0,bob);
-   region(c,u.team,true,0,28,32,36,35,0,bob);
+   region(c,u.team,true,0,31,28,37,32,0,0);
+   region(c,u.team,true,0,28,32,36,35,0,0);
   }else{
-   // Preserve the shield silhouette below the hip.
-   region(c,u.team,false,0,26,28,36,31,0,bob);
-   region(c,u.team,false,0,23,31,34,34,0,bob);
+   region(c,u.team,false,0,26,28,36,31,0,0);
+   region(c,u.team,false,0,23,31,34,34,0,0);
   }
+  c.restore();
  }
  void idleFrame(Canvas c,Unit u,float time){
   // Visible two-to-three pixel chest/shoulder motion; boots stay anchored.
