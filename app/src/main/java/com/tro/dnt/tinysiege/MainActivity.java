@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
    if(portrait){W=360;H=Math.round(360f*h/w);}else{H=360;W=Math.round(360f*w/h);}
    if(bitmap!=null)bitmap.recycle();bitmap=Bitmap.createBitmap(W*2,H*2,Bitmap.Config.ARGB_8888);c=new Canvas(bitmap);c.scale(2,2);clearControls();layout();camera(1);}
   void saveOptions(){prefs.edit().putInt("allies",allies).putInt("enemies",enemies).putInt("allyType",allyType).putInt("enemyType",enemyType).putInt("difficulty",aiDifficulty).putInt("hero",hero).putInt("musicVolume",musicLevel).putInt("effectsVolume",effectsLevel).putInt("controls10",controlMode).putBoolean("showBlood",showBlood).putBoolean("screenShake",screenShake).apply();audio.setVolumes(musicLevel/10f,effectsLevel/10f);}
-  void switchPage(int next){clearControls();acc=0;last=0;page=next;invalidate();}
+  void switchPage(int next){clearControls();acc=0;last=0;page=next;menuBounds.clear();menuActions.clear();invalidate();}
   boolean backMenu(){if(page==HOME)return false;if(page==PLAY)switchPage(PAUSE);else if(page==PAUSE)switchPage(PLAY);else if(page==SETTINGS)switchPage(settingsReturn);else switchPage(HOME);return true;}
   void beginMatch(){saveOptions();world.configure(allies,enemies,allyType,enemyType,aiDifficulty,hero);reset();hasMatch=true;switchPage(PLAY);}
   void menuButton(float x,float y,float w,float h,String label,boolean primary,Runnable action){
@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
   void menu(){
    menuBounds.clear();menuActions.clear();scene();rect(0,0,W,H,0xab11212b);
    float w=Math.min(310,W-28),x=(W-w)/2f;
-   if(page==HOME){float y=Math.max(20,H*.17f);centered("TINY SIEGE",W/2f,y,34,0xffffd99a);centered("СРЕДНЕВЕКОВАЯ ОСАДА",W/2f,y+22,13,0xffc4d9d8);
+   if(page==HOME){float y=Math.max(20,Math.min(H*.17f,H-270));centered("TINY SIEGE",W/2f,y,34,0xffffd99a);centered("СРЕДНЕВЕКОВАЯ ОСАДА",W/2f,y+22,13,0xffc4d9d8);
     float yy=y+44;menuButton(x,yy,w,42,"ИГРАТЬ",true,()->switchPage(MATCH));yy+=52;
     if(hasMatch&&world.outcome==0){menuButton(x,yy,w,38,"Продолжить бой",false,()->switchPage(PLAY));yy+=48;}
     menuButton(x,yy,w,38,"Настройки",false,()->{settingsReturn=HOME;switchPage(SETTINGS);});yy+=48;
@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     menuButton(x,y,w,37,"Главное меню",false,()->switchPage(HOME));return;
    }
    boolean match=page==MATCH;centered(match?"НОВОЕ СРАЖЕНИЕ":"НАСТРОЙКИ",W/2f,25,22,0xffffd99a);
-   float gap=45, start=match?43:49;boolean two= !portrait && W>=570;float cw=two?Math.min(250,(W-52)/2f):Math.min(320,W-28);float lx=two?W/2f-cw-8:(W-cw)/2f;float rx=two?W/2f+8:lx;
+   float gap=45, start=match?43:49;boolean two=!portrait||H<440;float cw=two?Math.min(250,(W-52)/2f):Math.min(320,W-28);float lx=two?W/2f-cw-8:(W-cw)/2f;float rx=two?W/2f+8:lx;
    float y=start;String[] types={"Смешанные","Мечники","Лучники"},diff={"Лёгкий","Средний","Сложный"};
    if(match){
     centered("Режим: Осада • 3 аванпоста",W/2f,41,10,0xffbbcecb);y=49;
@@ -404,7 +404,7 @@ public class MainActivity extends Activity {
    RectF sword=buttons[3];if(world.player.attack>0||world.player.stun>0){float fraction=world.player.stun>0?world.player.stun/PARRY_STUN:world.player.attack/SWORD_CD;rect(sword.left+3,sword.bottom-7,(sword.width()-6)*Math.min(1,fraction),3,world.player.stun>0?0xffda7764:0xffd3ad62);}
    if(world.player.stun>0)centered("ОГЛУШЁН",W/2f,top+48,13,0xffffc16f);else if(world.player.riposte>0)centered("КОНТРАТАКА!",W/2f,top+48,13,0xffffd96c);button(5,"Форт ↑",false);button(6,"Боец ↑",false);button(11,"Бомба "+world.player.bombs,false);if(world.shopNear(world.player)&&world.player.bombs<BOMB_MAX)button(12,"Купить 20",false);
    if(world.player.hp<=0&&world.outcome==0){float cy=(top+bottom)/2;rect(W/2f-105,cy-25,210,50,0xdd22333d);centered("Возрождение "+Math.max(0,(int)Math.ceil(world.playerRespawn))+" с",W/2f,cy+5,16,0xfff3d7a0);}
-   if(world.outcome!=0){float yy=(bottom+top)/2-60;rect(0,top,W,bottom-top,0x8a13202c);rect(W/2f-145,yy,290,120,0xff253b49);centered(world.outcome==1?"ПОБЕДА!":"КРЕПОСТЬ ПАЛА",W/2f,yy+36,22,0xffffd480);centered("Побеждено врагов: "+world.kills,W/2f,yy+62,14,0xffe4eadf);centered("Коснись экрана для новой битвы",W/2f,yy+93,12,0xffe4eadf);}
+   if(world.outcome!=0){float yy=(bottom+top)/2-60;rect(0,top,W,bottom-top,0x8a13202c);rect(W/2f-145,yy,290,120,0xff253b49);centered(world.outcome==1?"ПОБЕДА!":"КРЕПОСТЬ ПАЛА",W/2f,yy+36,22,0xffffd480);centered("Побеждено врагов: "+world.kills,W/2f,yy+62,14,0xffe4eadf);centered("Коснись экрана для выхода в меню",W/2f,yy+93,12,0xffe4eadf);}
   }
   protected void onDraw(Canvas out){if(bitmap==null||paused)return;long now=System.nanoTime();float dt=last==0?0:Math.min(.10f,(now-last)/1e9f);last=now;acc+=dt;visualTime+=dt;
    if(page==PLAY){world.playerAttack=false;world.playerGuard=down(5);
