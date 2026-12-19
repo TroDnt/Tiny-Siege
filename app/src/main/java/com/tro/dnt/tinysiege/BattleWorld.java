@@ -71,6 +71,18 @@ final class BattleWorld {
   }
   brokenWood=brokenEarth=brokenStone=bombsUsed=healed=climbs=excavations=0;bombs.clear();blasts.clear();fires.clear();rubble.clear();fxRng.setSeed(773);aimLocked=highArc=false;terrainRng.setSeed(9021);units.clear();arrows.clear();arrowsFired=arrowHits=parries=counterHits=chargedHits=volleys=airHits=slams=0;tacticsClock=0;player.archer=startClass==1;debris.clear();sparks.clear();blood.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(N/2,"Центральный форт"));posts.add(new Post(N-23,"Восточный форт"));
   for(Post p:posts){int base=originalGround[p.col];for(int i=p.col-5;i<=p.col+5;i++){int old=originalGround[i];if(old<base)for(int j=old;j<base;j++)clear(i,j);else for(int j=base;j<old;j++)put(i,j,EARTH,0);ground[i]=originalGround[i]=base;}}
+  // Blend the level fort terrace into the landscape, one tile of rise or fall per step.
+  for(Post p:posts)for(int side:new int[]{-1,1}){
+   int prev=originalGround[p.col];
+   for(int d=6;d<=10;d++){
+    int i=p.col+d*side;if(i<10||i>=N-10)break;
+    int old=originalGround[i],next=Math.max(prev-1,Math.min(prev+1,old));
+    if(next==old)break;
+    if(next>old)for(int j=old;j<next;j++)clear(i,j);
+    else for(int j=next;j<old;j++)put(i,j,EARTH,0);
+    ground[i]=originalGround[i]=next;prev=next;
+   }
+  }
   for(int i=0;i<N;i++){if(protectedGround(i)){put(i,originalGround[i],STONE,0);}for(int j=originalGround[i];j<originalGround[i]+DIG_LIMIT;j++)if(footing(i,j))put(i,j,STONE,0);for(int j=originalGround[i]+DIG_LIMIT;j<R;j++)put(i,j,STONE,0);}
   for(int t=0;t<2;t++){Arrays.fill(castleGates[t],200);Arrays.fill(castleGateAnim[t],0);}fort(3,1);fort(N-10,-1);placeUnit(player,coreX(1));player.level=1;player.coins=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;attackHeld=attackQueued=false;
   gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Захватывай форты, защищай их и штурмуй крепость!");
@@ -118,6 +130,19 @@ final class BattleWorld {
  float roofY(Post p){return postY(p)-(68+54*(p.stories()-1));}
  float platformContact(float x,float from,float to){return platformContact(x,from,to,1);}
  float platformContact(float x,float from,float to,int team){float nearest=Float.POSITIVE_INFINITY;for(Post p:posts)if(!gateBlocks(p,team)&&Math.abs(x-p.x())<POST_HALF-1)for(int k=0;k<p.stories();k++){float h=postY(p)-68-54*k;if(floorIntact(p,k,x)&&from<=h+.05f&&to>=h)nearest=Math.min(nearest,h);}return nearest;}
+ // One tap drops through the currently occupied one-way deck only.
+ // Starting below its collision plane preserves the next platform and ground.
+ boolean canDrop(Unit u){
+  if(u.hp<=0||!u.grounded||u.stun>0||u.dash>0||u.slamming||u.windup>0)return false;
+  for(Post p:posts)if(!p.ruins&&!gateBlocks(p,u.team)&&Math.abs(u.x-p.x())<POST_HALF-1)
+   for(int k=0;k<p.stories();k++)if(floorIntact(p,k,u.x)&&Math.abs(u.y-(postY(p)-68-54*k))<1.6f)return true;
+  return false;
+ }
+ boolean drop(Unit u){
+  if(!canDrop(u)||blocked(u.x,u.y+2,u.team))return false;
+  cancelDropCharge(u);u.y+=2;u.vy=65;u.grounded=false;u.climbing=false;u.wallDir=0;return true;
+ }
+ void cancelDropCharge(Unit u){if(u==player){cancelPlayerCharge();}else{u.charging=false;u.charge=0;}}
  boolean roofContact(float x,float from,float to){return platformContact(x,from,to)!=Float.POSITIVE_INFINITY;}
  Post ladderNear(Unit u){for(Post p:posts)if(!p.ruins&&(p.team==0||p.team==u.team||p.gate==0)&&Math.abs(Math.abs(u.x-p.x())-POST_LADDER)<9&&u.y<=postY(p)+1&&u.y>roofY(p)+.05f)return p;return null;}
  boolean climb(Unit u,Post p,float dt){if(p.ruins||gateBlocks(p,u.team))return false;float ny=Math.max(roofY(p),u.y-93*dt);if(blocked(u.x,ny,u.team))return false;u.y=ny;u.vx=u.vy=0;u.grounded=u.y<=roofY(p)+.05f;u.climbing=!u.grounded;u.walk+=90*dt;return true;}
@@ -619,6 +644,11 @@ final class BattleWorld {
   w.reset();w.configure(0,2,1,2,0,1);w.reset();check(w.player.archer&&w.cap(1)==1&&w.cap(-1)==2&&!w.spawn(1),"custom match setup and starting class");check(w.spawn(-1)&&w.units.get(0).archer,"archer-only enemy team");w.units.get(0).x-=60;check(w.spawn(-1)&&!w.spawn(-1),"custom enemy cap");check(w.aiLevel(w.units.get(0))==0&&w.aiLevel(w.player)==1,"difficulty only affects opponent");
   w.configure(2,1,1,1,2,0);w.reset();check(w.spawn(1)&&!w.units.get(0).archer&&w.aiLevel(new Unit(-1,false))==2,"sword-only allies and hard enemy AI");
   w.configure(1,1,2,2,1,0);w.reset();for(Post q:w.posts)q.team=1;Unit siegeBow=new Unit(1,false);siegeBow.archer=true;float gx=w.castleGateX(-1,0);w.placeUnit(siegeBow,gx-32);w.archerAI(siegeBow,1f/60);check(!w.arrows.isEmpty(),"archer-only army can attack castle gate");for(int n=0;n<30;n++)w.flyArrows(1f/60);check(w.castleGates[w.castleIndex(-1)][0]<200,"archer siege damages gate");w.arrows.clear();w.castleGates[w.castleIndex(-1)][0]=0;w.placeUnit(siegeBow,w.coreX(-1)-25);siegeBow.attack=0;w.archerAI(siegeBow,1f/60);for(int n=0;n<30;n++)w.flyArrows(1f/60);check(w.red<300,"archers can finish breached castle");
-  System.out.println("PASS: configurable match setup, three capture points, permanent ruins, AI siege bombs and prior regressions");
+  w.configure(4,5,0,0,1,0);w.reset();Post dropFort=w.posts.get(1);dropFort.team=1;w.gold=999;w.placeUnit(w.player,dropFort.x());check(w.improvePost(w.player,dropFort,false),"drop test second deck");
+  w.player.y=w.roofY(dropFort);w.player.grounded=true;check(w.canDrop(w.player)&&w.drop(w.player),"drop from upper deck");
+  for(int n=0;n<60;n++)w.move(w.player,1f/60);check(Math.abs(w.player.y-(w.postY(dropFort)-68))<.1f&&w.player.grounded,"drop stops on next deck");
+  check(w.drop(w.player),"drop from lower deck");for(int n=0;n<60;n++)w.move(w.player,1f/60);check(Math.abs(w.player.y-w.postY(dropFort))<2&&w.player.grounded&&!w.canDrop(w.player),"drop stops on ground");
+  for(Post fort:w.posts)for(int side:new int[]{-1,1})for(int d=5;d<9;d++){int a=fort.col+side*d,b=a+side;check(Math.abs(w.originalGround[a]-w.originalGround[b])<=1,"stepped terrace approach");}
+  System.out.println("PASS: configurable match setup, three capture points, permanent ruins, AI siege bombs and prior regressions; one-deck drop and stepped approaches");
  }
 }
