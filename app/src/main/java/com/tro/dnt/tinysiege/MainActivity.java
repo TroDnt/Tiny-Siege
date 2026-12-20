@@ -18,22 +18,22 @@ public class MainActivity extends Activity {
  public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)getWindow().getDecorView().setSystemUiVisibility(5894);}
  static final class Game extends View {
   final BattleWorld world=new BattleWorld(); final KnightArt knightArt=new KnightArt(); final SiegeAudio audio; final Paint p=new Paint();final SparseIntArray held=new SparseIntArray();
-  final RectF[] buttons=new RectF[14]; int controlMode=1,stickId=-1,stickDirection=0,vertical=0; float stickX,stickY,stickOrigin,stickOriginY,stickKnob,stickKnobY,aimStartX,aimStartY; boolean jumpPulse; final float[] pressFx=new float[14]; final boolean[] visible=new boolean[14]; int aimId=-1; boolean fieldAim; final Typeface font=Typeface.create("sans-serif-condensed",Typeface.BOLD);
+  final RectF[] buttons=new RectF[14]; int controlMode=1,stickId=-1,stickDirection=0,vertical=0; float stickX,stickY,stickOrigin,stickOriginY,stickKnob,stickKnobY,aimStartX,aimStartY; float jumpBuffer; final float[] pressFx=new float[14]; final boolean[] visible=new boolean[14]; int aimId=-1; boolean fieldAim; final Typeface font=Typeface.create("sans-serif-condensed",Typeface.BOLD);
   Bitmap bitmap;Canvas c;int W=640,H=360;boolean portrait,paused;
   static final int HOME=0,MATCH=1,SETTINGS=2,PLAY=3,PAUSE=4;int page=HOME,settingsReturn=HOME;boolean hasMatch=false,showBlood=true,screenShake=true;
-  int allies=4,enemies=5,allyType=0,enemyType=0,aiDifficulty=1,hero=0,musicLevel=7,effectsLevel=10;
+  int mapSize=2;int allies=4,enemies=5,allyType=0,enemyType=0,aiDifficulty=1,hero=0,musicLevel=7,effectsLevel=10;
   final SharedPreferences prefs;final ArrayList<RectF> menuBounds=new ArrayList<>();final ArrayList<Runnable> menuActions=new ArrayList<>();
   float camX,camY,zoom=1,scale=1,ox,oy,top=52,bottom,acc,shakeX;long last;int lastTile=-1;
-  Game(Activity a){super(a);audio=new SiegeAudio(a);for(int i=0;i<buttons.length;i++)buttons[i]=new RectF();prefs=a.getPreferences(0);controlMode=1;allies=prefs.getInt("allies",4);enemies=prefs.getInt("enemies",5);allyType=prefs.getInt("allyType",0);enemyType=prefs.getInt("enemyType",0);aiDifficulty=prefs.getInt("difficulty",1);hero=prefs.getInt("hero",0);musicLevel=prefs.getInt("musicVolume",7);effectsLevel=prefs.getInt("effectsVolume",10);showBlood=prefs.getBoolean("showBlood",true);screenShake=prefs.getBoolean("screenShake",true);allies=Math.max(0,Math.min(7,allies));enemies=Math.max(1,Math.min(8,enemies));allyType=Math.max(0,Math.min(2,allyType));enemyType=Math.max(0,Math.min(2,enemyType));aiDifficulty=Math.max(0,Math.min(2,aiDifficulty));hero=Math.max(0,Math.min(1,hero));audio.setVolumes(musicLevel/10f,effectsLevel/10f);setFocusable(true);}
+  Game(Activity a){super(a);audio=new SiegeAudio(a);for(int i=0;i<buttons.length;i++)buttons[i]=new RectF();prefs=a.getPreferences(0);controlMode=1;mapSize=Math.max(0,Math.min(2,prefs.getInt("mapSize",2)));allies=prefs.getInt("allies",4);enemies=prefs.getInt("enemies",5);allyType=prefs.getInt("allyType",0);enemyType=prefs.getInt("enemyType",0);aiDifficulty=prefs.getInt("difficulty",1);hero=prefs.getInt("hero",0);musicLevel=prefs.getInt("musicVolume",7);effectsLevel=prefs.getInt("effectsVolume",10);showBlood=prefs.getBoolean("showBlood",true);screenShake=prefs.getBoolean("screenShake",true);allies=Math.max(0,Math.min(7,allies));enemies=Math.max(1,Math.min(8,enemies));allyType=Math.max(0,Math.min(2,allyType));enemyType=Math.max(0,Math.min(2,enemyType));aiDifficulty=Math.max(0,Math.min(2,aiDifficulty));hero=Math.max(0,Math.min(1,hero));audio.setVolumes(musicLevel/10f,effectsLevel/10f);setFocusable(true);}
   void resumeGame(){paused=false;last=0;audio.resume();invalidate();}
   void pauseGame(){paused=true;clearControls();audio.pause();}
   protected void onSizeChanged(int w,int h,int ow,int oh){if(w<=0||h<=0)return;portrait=h>w;
    if(portrait){W=360;H=Math.round(360f*h/w);}else{H=360;W=Math.round(360f*w/h);}
    if(bitmap!=null)bitmap.recycle();bitmap=Bitmap.createBitmap(W*2,H*2,Bitmap.Config.ARGB_8888);c=new Canvas(bitmap);c.scale(2,2);clearControls();layout();camera(1);}
-  void saveOptions(){prefs.edit().putInt("allies",allies).putInt("enemies",enemies).putInt("allyType",allyType).putInt("enemyType",enemyType).putInt("difficulty",aiDifficulty).putInt("hero",hero).putInt("musicVolume",musicLevel).putInt("effectsVolume",effectsLevel).putInt("controls10",controlMode).putBoolean("showBlood",showBlood).putBoolean("screenShake",screenShake).apply();audio.setVolumes(musicLevel/10f,effectsLevel/10f);}
+  void saveOptions(){prefs.edit().putInt("mapSize",mapSize).putInt("allies",allies).putInt("enemies",enemies).putInt("allyType",allyType).putInt("enemyType",enemyType).putInt("difficulty",aiDifficulty).putInt("hero",hero).putInt("musicVolume",musicLevel).putInt("effectsVolume",effectsLevel).putInt("controls10",controlMode).putBoolean("showBlood",showBlood).putBoolean("screenShake",screenShake).apply();audio.setVolumes(musicLevel/10f,effectsLevel/10f);}
   void switchPage(int next){clearControls();acc=0;last=0;page=next;menuBounds.clear();menuActions.clear();invalidate();}
   boolean backMenu(){if(page==HOME)return false;if(page==PLAY)switchPage(PAUSE);else if(page==PAUSE)switchPage(PLAY);else if(page==SETTINGS)switchPage(settingsReturn);else switchPage(HOME);return true;}
-  void beginMatch(){saveOptions();world.configure(allies,enemies,allyType,enemyType,aiDifficulty,hero);reset();hasMatch=true;switchPage(PLAY);}
+  void beginMatch(){saveOptions();world.configure(allies,enemies,allyType,enemyType,aiDifficulty,hero);world.setMapSize(mapSize);reset();hasMatch=true;switchPage(PLAY);}
   void menuButton(float x,float y,float w,float h,String label,boolean primary,Runnable action){
    pixelFrame(x,y,w,h,primary?0xff806039:0xff44545a,primary?0xffd2ab67:0xff9f9e89);
    int fs=14;p.setTypeface(font);p.setTextSize(fs);while(fs>9&&p.measureText(label)>w-10)p.setTextSize(--fs);
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     float yy=y+44;menuButton(x,yy,w,42,"ИГРАТЬ",true,()->switchPage(MATCH));yy+=52;
     if(hasMatch&&world.outcome==0){menuButton(x,yy,w,38,"Продолжить бой",false,()->switchPage(PLAY));yy+=48;}
     menuButton(x,yy,w,38,"Настройки",false,()->{settingsReturn=HOME;switchPage(SETTINGS);});yy+=48;
-    menuButton(x,yy,w,38,"Выход",false,()->((Activity)getContext()).finish());centered("v0.16.1",W/2f,H-16,11,0xffa7b7b4);return;
+    menuButton(x,yy,w,38,"Выход",false,()->((Activity)getContext()).finish());centered("v0.16.2",W/2f,H-16,11,0xffa7b7b4);return;
    }
    if(page==PAUSE){float y=H/2f-105;centered("ПАУЗА",W/2f,y,26,0xffffd99a);y+=22;
     menuButton(x,y,w,37,"Продолжить",true,()->switchPage(PLAY));y+=46;
@@ -61,16 +61,17 @@ public class MainActivity extends Activity {
     menuButton(x,y,w,37,"Главное меню",false,()->switchPage(HOME));return;
    }
    boolean match=page==MATCH;centered(match?"НОВОЕ СРАЖЕНИЕ":"НАСТРОЙКИ",W/2f,25,22,0xffffd99a);
-   float gap=45, start=match?43:49;boolean two=!portrait||H<440;float cw=two?Math.min(250,(W-52)/2f):Math.min(320,W-28);float lx=two?W/2f-cw-8:(W-cw)/2f;float rx=two?W/2f+8:lx;
+   float gap=match?42:45, start=match?43:49;boolean two=!portrait||H<440;float cw=two?Math.min(250,(W-52)/2f):Math.min(320,W-28);float lx=two?W/2f-cw-8:(W-cw)/2f;float rx=two?W/2f+8:lx;
    float y=start;String[] types={"Смешанные","Мечники","Лучники"},diff={"Лёгкий","Средний","Сложный"};
    if(match){
-    centered("Режим: Осада • 3 аванпоста",W/2f,41,10,0xffbbcecb);y=49;
+    centered("Режим: Осада • "+(mapSize+1)+" "+(mapSize==0?"аванпост":"аванпоста"),W/2f,41,10,0xffbbcecb);y=49;
     option(lx,y,cw,"Союзники (без игрока)",""+allies,()->{allies=Math.max(0,allies-1);saveOptions();},()->{allies=Math.min(7,allies+1);saveOptions();});
     option(lx,y+gap,cw,"Состав союзников",types[allyType],()->{allyType=(allyType+2)%3;saveOptions();},()->{allyType=(allyType+1)%3;saveOptions();});
     option(two?rx:lx,two?y:y+gap*2,cw,"Противники",""+enemies,()->{enemies=Math.max(1,enemies-1);saveOptions();},()->{enemies=Math.min(8,enemies+1);saveOptions();});
     option(two?rx:lx,two?y+gap:y+gap*3,cw,"Состав противников",types[enemyType],()->{enemyType=(enemyType+2)%3;saveOptions();},()->{enemyType=(enemyType+1)%3;saveOptions();});
     option(lx,two?y+gap*2:y+gap*4,cw,"Сложность противника",diff[aiDifficulty],()->{aiDifficulty=(aiDifficulty+2)%3;saveOptions();},()->{aiDifficulty=(aiDifficulty+1)%3;saveOptions();});
     option(two?rx:lx,two?y+gap*2:y+gap*5,cw,"Класс игрока",hero==0?"Мечник":"Лучник",()->{hero=1-hero;saveOptions();},()->{hero=1-hero;saveOptions();});
+    String[] sizes={"Малая • 1 форт","Средняя • 2 форта","Большая • 3 форта"};option(lx,two?y+gap*3:y+gap*6,cw,"Размер карты",sizes[mapSize],()->{mapSize=(mapSize+2)%3;saveOptions();},()->{mapSize=(mapSize+1)%3;saveOptions();});
    }else{
     option(lx,y,cw,"Музыка",musicLevel*10+"%",()->{musicLevel=Math.max(0,musicLevel-1);saveOptions();},()->{musicLevel=Math.min(10,musicLevel+1);saveOptions();});
     option(lx,y+gap,cw,"Звуки и голоса",effectsLevel*10+"%",()->{effectsLevel=Math.max(0,effectsLevel-1);saveOptions();},()->{effectsLevel=Math.min(10,effectsLevel+1);saveOptions();});
@@ -78,12 +79,12 @@ public class MainActivity extends Activity {
     option(two?rx:lx,two?y+gap:y+gap*3,cw,"Тряска камеры",screenShake?"Включена":"Выключена",()->{screenShake=!screenShake;saveOptions();},()->{screenShake=!screenShake;saveOptions();});
     option(lx,two?y+gap*2:y+gap*4,cw,"Кровь",showBlood?"Включена":"Выключена",()->{showBlood=!showBlood;saveOptions();},()->{showBlood=!showBlood;saveOptions();});
    }
-   float by=two?Math.min(H-48,y+gap*3+16):Math.max(y+gap*(match?6:5)+7,H-92);
+   float by=two?Math.min(H-78,y+gap*(match?4:3)+7):Math.max(y+gap*(match?7:5)+7,H-92);
    if(match){menuButton(x,by,w,34,"НАЧАТЬ БОЙ",true,()->beginMatch());menuButton(x,by+40,w,30,"Назад",false,()->switchPage(HOME));}
    else menuButton(x,Math.min(H-43,by),w,34,"Назад",true,()->switchPage(settingsReturn));
   }
-  void clearControls(){held.clear();releaseStick();aimId=-1;fieldAim=false;world.cancelPlayerCharge();}
-  void releaseStick(){stickId=-1;stickDirection=vertical=0;stickKnob=stickKnobY=0;jumpPulse=false;}
+  void clearControls(){held.clear();releaseStick();jumpBuffer=0;aimId=-1;fieldAim=false;world.cancelPlayerCharge();}
+  void releaseStick(){stickId=-1;stickDirection=vertical=0;stickKnob=stickKnobY=0;}
   void layout(){bottom=H-(portrait?101:86);
    for(RectF q:buttons)q.setEmpty();
    stickX=63;stickY=H-47;stickOrigin=stickX;stickOriginY=stickY;
@@ -102,9 +103,9 @@ public class MainActivity extends Activity {
   void updateStick(float x,float y){
    float dx=x-stickOrigin,dy=y-stickOriginY,len=(float)Math.hypot(dx,dy),factor=len>30?30/len:1;
    stickKnob=dx*factor;stickKnobY=dy*factor;stickDirection=dx<-8?-1:dx>8?1:0;
-   int next=dy<-16? -1:dy>16?1:Math.abs(dy)<8?0:vertical;
-   if(next==-1&&vertical!=-1)jumpPulse=true;
-   if(next==1&&vertical!=1){jumpPulse=false;world.drop(world.player);}
+   int next=dy<-13? -1:dy>17?1:Math.abs(dy)<8?0:vertical;
+   if(next==-1&&vertical!=-1)jumpBuffer=.18f;
+   if(next==1&&vertical!=1){jumpBuffer=0;world.drop(world.player);}
    vertical=next;
   }
   void pixelFrame(float x,float y,float w,float h,int fill,int edge){
@@ -153,7 +154,7 @@ public class MainActivity extends Activity {
    float vw=W/zoom,vh=(bottom-top)/zoom;
    float targetLook=bow?world.player.face*vw*.23f:0,targetAim=bow?clamp(world.player.aimAngle/80f,-1,1)*vh*.10f:0;
    cameraLook+=(targetLook-cameraLook)*blend;cameraAim+=(targetAim-cameraAim)*blend;
-   float aimX=clamp(world.player.x-vw*.48f+cameraLook,0,Math.max(0,WIDTH-vw));
+   float aimX=clamp(world.player.x-vw*.48f+cameraLook,0,Math.max(0,world.width()-vw));
    float aimY=clamp(world.player.y-vh*.64f+cameraAim,-140,Math.max(-140,HEIGHT-vh));
    float follow=amount>=1?1:amount*(bow?.48f:.85f);
    camX+=(aimX-camX)*follow;camY+=(aimY-camY)*follow;
@@ -285,17 +286,38 @@ public class MainActivity extends Activity {
    if((seed&15)==3){rect(x+4,y-4,9,4,0xff626f61);rect(x+6,y-6,6,3,0xffa2a795);}
   }
   void bush(float x,float y){float d=wind(x)*.7f;leafCluster(x+d,y-8,30,17,hash((int)x)+9,0xff315c40,0xff537a49,0xff8da85b);}
+  void fallenTree(float x,float y,int seed){
+   // Background prop; leaves and timber never create hidden collision.
+   rect(x-23,y-2,49,3,0x44413229);
+   polygon(0xff463d31,x-27,y-5,x-23,y-16,x+19,y-11,x+28,y-5,x+25,y-2,x-23,y-3);
+   polygon(0xff8b6945,x-24,y-12,x+20,y-8,x+25,y-5,x-23,y-5);
+   rect(x-26,y-13,5,9,0xffb39160);rect(x-25,y-11,3,5,0xff72543b);rect(x-23,y-10,1,3,0xffd0ac72);
+   polygon(0xff75563a,x+4,y-8,x+13,y-25,x+16,y-24,x+9,y-7);
+   polygon(0xff6b5138,x+15,y-7,x+30,y-18,x+33,y-16,x+20,y-5);
+   leafCluster(x+25,y-10,27,17,seed,0xff385643,0xff527747,0xff819958);
+   rect(x-18,y-5,9,2,0xff809451);rect(x+1,y-8,7,2,0xff7c9051);
+  }
+  void stump(float x,float y){
+   polygon(0xff524332,x-9,y,x-5,y-14,x+5,y-14,x+7,y-3,x+11,y,x+1,y-1,x-5,y);
+   rect(x-5,y-15,11,4,0xffba9562);rect(x-2,y-14,6,2,0xff79583d);
+   rect(x-4,y-10,2,9,0xff967248);rect(x+3,y-9,1,7,0xffa07b4c);
+  }
+  void fieldStone(float x,float y,int seed){
+   polygon(0xff4c5a50,x-10,y,x-8,y-7,x-3,y-10,x+6,y-9,x+11,y-3,x+8,y);
+   rect(x-6,y-8,10,3,0xff889488);rect(x-7,y-4,4,2,0xff687c50);rect(x+2,y-2,7,2,0xff61734d);
+   if((seed&1)==0){rect(x+13,y-4,6,4,0xff6c796d);rect(x+14,y-5,4,2,0xff9aa398);}
+  }
   void driftingLeaves(int from,int to){
    // Analytic particles: no growing arrays, no physics writes, and stable world coordinates.
    for(int i=0;i<110;i++){float phase=noise(3000+i*13),t=visualTime*(.13f+noise(5000+i)*.10f)+phase;float f=t-(float)Math.floor(t);
-    float x=((noise(i*31+771)*WIDTH+visualTime*(14+noise(i+51)*14))%WIDTH+WIDTH)%WIDTH;
-    x+=wave(visualTime*1.7f+i)*11;int col=world.col(x);if(col<from||col>=to||col<0||col>=N)continue;
+    float x=((noise(i*31+771)*world.width()+visualTime*(14+noise(i+51)*14))%world.width()+world.width())%world.width();
+    x+=wave(visualTime*1.7f+i)*11;int col=world.col(x);if(col<from||col>=to||col<0||col>=world.mapColumns)continue;
     float y=world.floor(x)-100+f*97+wave(visualTime*2.1f+i*3)*6;if(world.at(col,world.row(y))!=0)continue;
     float alpha=Math.min(1,Math.min(f*9,(1-f)*9));int color=((int)(alpha*210)<<24)|(i%4==0?0xd4bb70:i%4==1?0x9ab963:0x688f4e);
     float width=2+Math.abs(wave(visualTime*4+i))*3;
     c.save();c.translate(x,y);c.rotate(visualTime*75+i*71);rect(-width*.5f,-1,width,2,color);rect(0,-2,1,1,color);c.restore();
    }
-   for(int i=0;i<36;i++){float x=(noise(i+809)*WIDTH+visualTime*30)%WIDTH;if(x<from*T||x>to*T)continue;float y=world.floor(x)-35-noise(i+891)*65;float a=wave(visualTime*1.2f+i);if(a>.18f)rect(x,y,9+noise(i+981)*15,1,0x459ed0aa);}
+   for(int i=0;i<36;i++){float x=(noise(i+809)*world.width()+visualTime*30)%world.width();if(x<from*T||x>to*T)continue;float y=world.floor(x)-35-noise(i+891)*65;float a=wave(visualTime*1.2f+i);if(a>.18f)rect(x,y,9+noise(i+981)*15,1,0x459ed0aa);}
   }
   void tile(int i,int j,int type){float x=i*T,y=j*T;
    if(type==EARTH){boolean surface=j==world.ground[i];int h=hash(i*57+j*117);int shade=j-world.ground[i];int dirt=shade<2?0xff72543b:shade<4?0xff614837:0xff4f4035;
@@ -381,7 +403,7 @@ public class MainActivity extends Activity {
   void verifyBastionRendering(){
    if(bitmap==null||c==null)throw new IllegalStateException("View not laid out");
    BastionArt.selfTest();
-   Post o=world.posts.get(1);int level=o.level,team=o.team,gate=o.gate;float oldX=camX,oldY=camY;
+   Post o=world.posts.get(world.posts.size()/2);int level=o.level,team=o.team,gate=o.gate;float oldX=camX,oldY=camY;
    camX=o.x()-W/(2*zoom);camY=world.postY(o)-(bottom-top)*.7f/zoom;
    for(int l=1;l<=3;l++)for(int t=-1;t<=1;t++){
     o.level=l;o.team=t;o.gate=t==0?0:o.maxGate();int before=bastionsDrawn;
@@ -389,6 +411,7 @@ public class MainActivity extends Activity {
     if(t==1){try(java.io.FileOutputStream stream=getContext().openFileOutput("bastion-level-"+l+".png",0)){bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);}catch(java.io.IOException e){throw new IllegalStateException(e);}}
    }
    o.level=level;o.team=team;o.gate=gate;camX=oldX;camY=oldY;
+   int chosen=world.mapSize;for(int sz=0;sz<3;sz++){world.setMapSize(sz);world.reset();camera(1);scene();hud();}world.setMapSize(chosen);world.reset();camera(1);
    android.util.Log.i("TinySiege","PASS: all nine bastion sprites rendered through actual scene");
    invalidate();
   }
@@ -423,9 +446,9 @@ public class MainActivity extends Activity {
    if(u.level>1)text("★"+u.level,u.x+13,u.y-38,9,0xffffda86);
   }
   void scene(){sky();c.save();c.clipRect(0,top,W,bottom);c.translate(shakeX,top);c.scale(zoom,zoom);c.translate(-camX,-camY);
-   rect(0,HEIGHT,WIDTH,500,0xff4f4035);
-   int from=Math.max(0,(int)(camX/T)-2),to=Math.min(N,(int)((camX+W/zoom)/T)+3);
-   for(int i=from;i<to;i++)if(i>10&&i<N-11){boolean near=false;for(Post o:world.posts)if(Math.abs(i*T+12-o.x())<POST_HALF+20)near=true;if(!near&&!world.protectedGround(i)&&world.ground[i]==world.originalGround[i]){if(i%5==2||i%11==4)tree(i*T+9,world.floor(i*T+9),i%2);else if(i%4==1)bush(i*T+12,world.floor(i*T+12));}}
+   rect(0,HEIGHT,world.width(),500,0xff4f4035);
+   int from=Math.max(0,(int)(camX/T)-2),to=Math.min(world.mapColumns,(int)((camX+W/zoom)/T)+3);
+   for(int i=from;i<to;i++)if(i>10&&i<world.mapColumns-11){boolean near=false;for(Post o:world.posts)if(Math.abs(i*T+12-o.x())<POST_HALF+20)near=true;if(!near&&!world.protectedGround(i)&&world.ground[i]==world.originalGround[i]){float xx=i*T+12,yy=world.floor(xx);if(i%13==2&&i>1&&i+1<world.mapColumns&&world.ground[i-1]==world.ground[i]&&world.ground[i+1]==world.ground[i])fallenTree(xx,yy,hash(i));else if(i%9==3)stump(xx,yy);else if(i%5==2||i%11==4)tree(xx,yy,i%2);else if(i%4==1)bush(xx,yy);else if(i%3==0)fieldStone(xx,yy,hash(i));}}
    castleBackdrop(1);castleBackdrop(-1);
    for(int i=from;i<to;i++)for(int j=world.originalGround[i];j<R;j++)if(world.at(i,j)==0){float x=i*T,y=j*T;rect(x,y,T,T,0xff45362c);int h=hash(i*157+j*89);for(int n=0;n<5;n++){int q=hash(h+n*29);rect(x+((q>>>4)&19),y+((q>>>10)&19),2+(q&3),2,0xff624a36);}if(world.at(i,j-1)!=0)rect(x,y,T,4,0xff352b24);if(world.at(i-1,j)!=0)rect(x,y,3,T,0xff55402d);}
    for(int i=from;i<to;i++)for(int j=Math.max(0,(int)(camY/T)-1);j<Math.min(R,(int)((camY+(bottom-top)/zoom)/T)+2);j++)if(world.tile[i][j]!=0)tile(i,j,world.tile[i][j]);
@@ -467,8 +490,8 @@ public class MainActivity extends Activity {
    stickArt();
    String atk=u.stun>0?"Стан":u.charging?(u.charge>=CHARGE_TIME?(u.archer?"Залп":"Рывок"):"Заряд"):u.attack>0?String.format(java.util.Locale.US,"%.1f с",u.attack):(u.archer?"Лук":"Меч");
    actionButton(3,atk,u.charging||down(4));
-   actionButton(4,u.archer?(world.highArc?"Дуга ↑":"Дуга ↓"):u.guard>0?"Блок":"Щит",down(5));
-   if(u.bombs>0)actionButton(11,"Бомба "+u.bombs,u.bombCd>0);
+   if(!u.archer)actionButton(4,u.guard>0?"Блок":"Щит",down(5));
+   if(u.bombs>0){if(u.archer)buttons[11].set(W-130,H-57,W-83,H-10);else buttons[11].set(W-187,H-49,W-145,H-7);actionButton(11,"Бомба "+u.bombs,u.bombCd>0);}
    RectF q=buttons[3];if(u.charging||u.attack>0||u.stun>0){float fr=u.charging?u.charge/CHARGE_TIME:u.stun>0?u.stun/PARRY_STUN:u.attack/(u.archer?BOW_CD:SWORD_CD);rect(q.left+6,q.bottom-5,(q.width()-12)*Math.min(1,fr),3,u.stun>0?0xffda7764:0xffe3b65e);}
    if(u.hp>0){
     Post near=world.nearbyOwnPost(u);boolean base=near==null&&world.nearBase(u);
@@ -485,7 +508,7 @@ public class MainActivity extends Activity {
   protected void onDraw(Canvas out){if(bitmap==null||c==null||paused)return;long now=System.nanoTime();float dt=last==0?0:Math.min(.10f,(now-last)/1e9f);last=now;acc+=dt;visualTime+=dt;
    for(int i=0;i<pressFx.length;i++)pressFx[i]=Math.max(0,pressFx[i]-dt);
    if(page==PLAY){world.playerAttack=false;world.playerGuard=down(5);
-   while(acc>=1f/60){boolean climbHold=vertical==-1&&world.ladderNear(world.player)!=null;world.step(1f/60,movement(),jumpPulse||climbHold);jumpPulse=false;knightArt.update(world);acc-=1f/60;}
+   while(acc>=1f/60){boolean climbHold=vertical==-1&&world.ladderNear(world.player)!=null;boolean jumpNow=jumpBuffer>0&&world.player.grounded;world.step(1f/60,movement(),jumpNow||climbHold);jumpBuffer=jumpNow||climbHold?0:Math.max(0,jumpBuffer-1f/60);knightArt.update(world);acc-=1f/60;}
    for(int i=0;i<world.sounds.length;i++)if(world.sounds[i]!=0){audio.play(i);world.sounds[i]=0;}
    audio.battleVoices(world);
    camera(Math.min(1,dt*9));shakeX=screenShake?(float)Math.sin(now*.000000073)*world.shake:0;scene();hud();}else{acc=0;shakeX=0;menu();}
@@ -503,7 +526,7 @@ public class MainActivity extends Activity {
      if(i==11){if(!world.throwBomb(world.player))world.message("Бомба: перезарядка");return true;}
      if(i==12){if(!world.buyBomb(world.player))world.message("Не хватает золота или магазин недоступен");return true;}
      if(i==10){if(world.canChangeClass()){clearControls();world.changeClass();}return true;}
-     if(i==4&&world.player.archer){world.highArc=!world.highArc;world.refreshAim();return true;}
+     if(i==4&&world.player.archer)continue;
      if(i==3||i==4){if(i==3&&!down(4)&&aimId<0){world.beginPlayerCharge();if(world.player.archer){aimId=id;fieldAim=false;aimStartX=a;aimStartY=b;}}held.put(id,i+1);return true;}
      if(i==5)world.improveNearby();else if(i==6)world.improveUnit(world.player,true);else if(i==7)switchPage(PAUSE);return true;
     }
