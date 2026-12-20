@@ -673,7 +673,7 @@ final class BattleWorld {
   for(Post fort:w.posts)for(int side:new int[]{-1,1})for(int d=4;d<9;d++){int a=fort.col+side*d,b=a+side;check(Math.abs(w.originalGround[a]-w.originalGround[b])<=1,"stepped terrace approach");}
   w.reset();Post own=w.posts.get(1);own.team=1;w.placeUnit(w.player,own.x());w.player.coins=own.cost()-1;check(!w.improvePost(w.player,own,false)&&w.postProblem(w.player,own).contains("Не хватает"),"personal funds shortage");Unit friend=new Unit(1,false);w.placeUnit(friend,own.x());friend.coins=200;int beforeCoins=w.player.coins;check(w.improvePost(friend,own,false)&&w.player.coins==beforeCoins&&friend.coins==138,"ally upgrades using own wallet");
   w.reset();w.player.hp=20;for(int n=0;n<180;n++)w.healAtPost(w.player,1f/60);check(w.player.hp>=36&&w.player.hp<60,"castle healing");
-  w.reset();int stepCol=13;int g=w.ground[stepCol];for(int j=g;j<w.ground[stepCol-1];j++)w.put(stepCol,j,EARTH,0);w.placeUnit(w.player,stepCol*T-BODY_W-.5f);w.player.y=w.floor(stepCol*T-1)-.02f;w.player.grounded=true;
+  w.reset();
   // Controlled flat test lane with a one-tile step.
   int sc=12;for(int c=sc-1;c<=sc+2;c++){for(int y=10;y<R;y++)w.clear(c,y);int h0=c<sc?17:16;w.ground[c]=w.originalGround[c]=h0;for(int y=h0;y<R;y++)w.put(c,y,EARTH,0);}w.placeUnit(w.player,sc*T-BODY_W-.5f);check(w.assistStep(w.player,1),"one block auto hop");for(int n=0;n<40;n++)w.playerStep(1f/60,1,false);check(w.player.x>sc*T+10,"auto hop clears step");
   w.reset();Post lock=w.posts.get(0);lock.team=-1;w.placeUnit(w.player,w.gateX(lock,0)-BODY_W-5.5f);check(!w.assistStep(w.player,1),"assist cannot cross hostile gate");
