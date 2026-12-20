@@ -5,7 +5,7 @@ final class BattleWorld {
  static final int T=24,N=104,R=34,WIDTH=N*T,HEIGHT=R*T;
  static final int WOOD=1,STONE=2,EARTH=3; static final int DIG_LIMIT=4; static final float GATE_HEIGHT=68f,BOW_CD=.60f,BOW_CHARGED_CD=1.15f;
  static final int GATE_MAX=150,ARMY_CAP=5,WOOD_HP=48;
- static final int POST_HALF=110,POST_GATE=100,POST_LADDER=92,POST_SEG=44;
+ static final int POST_HALF=80,POST_GATE=70,POST_LADDER=62,POST_SEG=32;
  int alliedBots=4,enemyBots=5,allyMix=0,enemyMix=0,difficulty=1,startClass=0;
  int cap(int team){return team==1?1+alliedBots:enemyBots;}
  int aiLevel(Unit u){return u.team==-1?difficulty:1;}
@@ -28,7 +28,7 @@ final class BattleWorld {
  int maxCore(int team){return 300+75*((team==1?blueLevel:redLevel)-1);}
  int levelCost(Unit u){return UNIT_UPGRADE+16*(u.level-1);}
  final ArrayList<Post> posts=new ArrayList<>();
- float redGold;
+
  static final class Post {final int col;final String name;int team,gate=GATE_MAX,capturing,level=1;float progress,repairClock;final float[] gateAnim=new float[2];boolean ruins;final int[][] masonryHp=new int[9][5],floorHp=new int[3][5];final int[] panels={48,48,48,48,48,48}; final boolean[][] masonry=new boolean[9][5]; final boolean[][] floors=new boolean[3][5]; int maxGate(){return GATE_MAX+75*(level-1);} float captureSeconds(){return team==0?4f:5.5f+1.5f*(level-1);}int cost(){return POST_UPGRADE+35*(level-1);}Post(int c,String n){col=c;name=n;for(int k=0;k<3;k++){Arrays.fill(masonry[k],true);Arrays.fill(masonryHp[k],100);}Arrays.fill(floors[0],true);Arrays.fill(floorHp[0],100);}int stories(){return Math.min(2,level);}float x(){return col==N/2?WIDTH/2f:(col+.5f)*T;} int maxHealth(){return 260+100*(level-1);}int health=260; }
  static final float BODY_W=8,BODY_H=29,GRAVITY=820,JUMP=348;
  final int[][] tile=new int[N][R],owner=new int[N][R],hp=new int[N][R];
@@ -49,11 +49,11 @@ final class BattleWorld {
 
  final Random rng=new Random(181);
  final Unit player=new Unit(1,false);
- float gold,time,enemyClock,allyClock,shake,noticeTime;
+ float time,enemyClock,allyClock,shake,noticeTime;
  int blue,red,wave,kills,outcome,combatDeaths; String notice="";
  final int[] sounds=new int[7];
  static final class Unit {
-  float x,y,vx,vy,attack,flash,walk,stuck,guard,guardCd,windup,repair; int team,hp=60,face,level=1,coins; float choice,retreat; boolean grounded,engineer,climbing,archer; float aimAngle,shootFlash,stun,parryFlash,riposte,slashFlash; boolean guardHeld,charging,chargedShot,slamming; int bombs; float bombCd,healClock; Post healPost; float slamFlash,skillFlash,roleClock,slamStartY,slamDrop; int wallDir; int role; Post station; float charge,skillCd,dash; int dashDir; final HashSet<Unit> dashVictims=new HashSet<>(); Unit target; Post guardPost; String action=""; int maxHp(){return (archer?42:60)+8*(level-1);} int power(){return (archer?9:12)+3*(level-1);}
+  float x,y,vx,vy,attack,flash,walk,stuck,guard,guardCd,windup,repair; int team,hp=60,face,level=1,coins; float incomeRemainder; float choice,retreat; boolean grounded,engineer,climbing,archer; float aimAngle,shootFlash,stun,parryFlash,riposte,slashFlash; boolean guardHeld,charging,chargedShot,slamming; int bombs; float bombCd,healClock; Post healPost; float slamFlash,skillFlash,roleClock,slamStartY,slamDrop; int wallDir; int role; Post station; float charge,skillCd,dash; int dashDir; final HashSet<Unit> dashVictims=new HashSet<>(); Unit target; Post guardPost; String action=""; int maxHp(){return (archer?42:60)+8*(level-1);} int power(){return (archer?9:12)+3*(level-1);}
   Unit(int t,boolean e){team=t;face=t;engineer=e;}
  }
  static final class Debris{float x,y,vy,vx,angle,spin,life=4;int type;Debris(float a,float b,int t){x=a;y=b;type=t;}}
@@ -70,11 +70,11 @@ final class BattleWorld {
    ground[i]=originalGround[i]=h;for(int j=h;j<R;j++)put(i,j,EARTH,0);
   }
   brokenWood=brokenEarth=brokenStone=bombsUsed=healed=climbs=excavations=0;bombs.clear();blasts.clear();fires.clear();rubble.clear();fxRng.setSeed(773);aimLocked=highArc=false;terrainRng.setSeed(9021);units.clear();arrows.clear();arrowsFired=arrowHits=parries=counterHits=chargedHits=volleys=airHits=slams=0;tacticsClock=0;player.archer=startClass==1;debris.clear();sparks.clear();blood.clear();posts.clear();Arrays.fill(sounds,0);posts.add(new Post(22,"Западный форт"));posts.add(new Post(N/2,"Центральный форт"));posts.add(new Post(N-23,"Восточный форт"));
-  for(Post p:posts){int base=originalGround[p.col];for(int i=p.col-5;i<=p.col+5;i++){int old=originalGround[i];if(old<base)for(int j=old;j<base;j++)clear(i,j);else for(int j=base;j<old;j++)put(i,j,EARTH,0);ground[i]=originalGround[i]=base;}}
+  for(Post p:posts){int base=originalGround[p.col];for(int i=p.col-4;i<=p.col+4;i++){int old=originalGround[i];if(old<base)for(int j=old;j<base;j++)clear(i,j);else for(int j=base;j<old;j++)put(i,j,EARTH,0);ground[i]=originalGround[i]=base;}}
   // Blend the level fort terrace into the landscape, one tile of rise or fall per step.
   for(Post p:posts)for(int side:new int[]{-1,1}){
    int prev=originalGround[p.col];
-   for(int d=6;d<=10;d++){
+   for(int d=5;d<=10;d++){
     int i=p.col+d*side;if(i<10||i>=N-10)break;
     int old=originalGround[i],next=Math.max(prev-1,Math.min(prev+1,old));
     if(next==old)break;
@@ -84,8 +84,8 @@ final class BattleWorld {
    }
   }
   for(int i=0;i<N;i++){if(protectedGround(i)){put(i,originalGround[i],STONE,0);}for(int j=originalGround[i];j<originalGround[i]+DIG_LIMIT;j++)if(footing(i,j))put(i,j,STONE,0);for(int j=originalGround[i]+DIG_LIMIT;j<R;j++)put(i,j,STONE,0);}
-  for(int t=0;t<2;t++){Arrays.fill(castleGates[t],200);Arrays.fill(castleGateAnim[t],0);}fort(3,1);fort(N-10,-1);placeUnit(player,coreX(1));player.level=1;player.coins=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;attackHeld=attackQueued=false;
-  gold=55;redGold=55;time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Захватывай форты, защищай их и штурмуй крепость!");
+  for(int t=0;t<2;t++){Arrays.fill(castleGates[t],200);Arrays.fill(castleGateAnim[t],0);}fort(3,1);fort(N-10,-1);placeUnit(player,coreX(1));player.level=1;player.coins=55;player.incomeRemainder=0;player.hp=player.maxHp();blueLevel=redLevel=1;playerRespawn=0;baseDecision=6;playerAttack=playerGuard=false;attackHeld=attackQueued=false;
+  time=0;blue=red=300;wave=kills=outcome=combatDeaths=0;enemyClock=1.5f;allyClock=1;shake=0;message("Захватывай форты, защищай их и штурмуй крепость!");
  }
  void fort(int col,int team){
   int g=ground[col];int outer=team==1?col:col+6,inner=team==1?col+6:col;
@@ -159,11 +159,11 @@ final class BattleWorld {
  void message(String s){notice=s;noticeTime=3;}
  void emit(int k){sounds[k]=1;}
  void dust(float x,float y,int color,int count){for(int i=0;i<count&&sparks.size()<240;i++)sparks.add(new Spark(x,y,(rng.nextFloat()-.5f)*145,-30-rng.nextFloat()*100,color,.25f+rng.nextFloat()*.35f));}
- boolean protectedGround(int i){if(i>=3&&i<=9||i>=N-10&&i<=N-4)return true;for(Post p:posts)if(Math.abs(i-p.col)<=5)return true;return false;}
+ boolean protectedGround(int i){if(i>=3&&i<=9||i>=N-10&&i<=N-4)return true;for(Post p:posts)if(Math.abs(i-p.col)<=4)return true;return false;}
  boolean footing(int i,int j){
   if(!valid(i,j)||j<originalGround[i]||j>=originalGround[i]+DIG_LIMIT)return false;
   float x=i+.5f;
-  for(Post p:posts){int depth=j-originalGround[p.col];if(depth>=0&&depth<DIG_LIMIT&&Math.abs(x-p.x()/T)<=5.1f+depth*.45f)return true;}
+  for(Post p:posts){int depth=j-originalGround[p.col];if(depth>=0&&depth<DIG_LIMIT&&Math.abs(x-p.x()/T)<=4.1f+depth*.45f)return true;}
   for(int team:new int[]{1,-1}){float center=coreX(team)/T;int depth=j-originalGround[(int)center];if(depth>=0&&depth<DIG_LIMIT&&Math.abs(x-center)<=2.9f+depth*.45f)return true;}
   return false;
  }
@@ -215,23 +215,27 @@ final class BattleWorld {
  int count(int team){int n=team==1?1:0;for(Unit u:units)if(u.team==team&&u.hp>0)n++;return n;}
  boolean spawn(int team){if(count(team)>=cap(team))return false;int swords=0,bows=0;for(Unit v:units)if(v.team==team&&v.hp>0){if(v.archer)bows++;else swords++;}Unit u=new Unit(team,false);int mix=team==1?allyMix:enemyMix;u.archer=mix==2||(mix==0&&swords>0&&bows==0);u.hp=u.maxHp();float sx=coreX(team);for(int k=0;k<8&&blocked(sx,floor(sx)-.02f,team);k++)sx-=team*T;placeUnit(u,sx);if(blocked(u.x,u.y,team))return false;
   for(Unit v:units)if(v.team==team&&Math.abs(v.x-u.x)<20&&Math.abs(v.y-u.y)<20)return false;
-  units.add(u);return true;
+  u.coins=25;units.add(u);return true;
  }
- float funds(int t){return t==1?gold:redGold;}
- void pay(int t,int amount){if(t==1)gold-=amount;else redGold-=amount;}
- void award(Unit u,int coins){if(u==null)return;u.coins+=coins;if(u.team==1)gold=Math.min(999,gold+coins*.65f);else redGold=Math.min(999,redGold+coins*.65f);}
+ void award(Unit u,int coins){if(u!=null)u.coins=Math.min(999,u.coins+coins);}
+ void income(Unit u,float dt,int posts){if(u.hp<=0)return;u.incomeRemainder+=dt*(.35f+posts*.55f);int amount=(int)u.incomeRemainder;if(amount>0){u.incomeRemainder-=amount;award(u,amount);}}
  boolean improveUnit(Unit u,boolean announce){int cost=levelCost(u);if(u.hp<=0||u.level>=3||u.coins<cost){if(announce)message(u.level>=3?"Максимальный уровень":"Нужно "+cost+" личного золота");return false;}
   u.coins-=cost;u.level++;u.hp=Math.min(u.maxHp(),u.hp+8);emit(4);if(announce)message("Уровень бойца "+u.level);return true;
  }
- boolean improvePost(Unit u,Post p,boolean announce){if(p.ruins||p.team!=u.team||p.level>=3||funds(u.team)<p.cost()||Math.abs(u.x-p.x())>POST_HALF+40||enemyNear(u,85))return false;
-  int cost=p.cost();float oldRoof=roofY(p);pay(u.team,cost);p.level++;p.health=Math.min(p.maxHealth(),p.health+100);if(p.level==2){for(int row=3;row<6;row++){Arrays.fill(p.masonry[row],true);Arrays.fill(p.masonryHp[row],100);}Arrays.fill(p.floors[1],true);Arrays.fill(p.floorHp[1],100);}else{for(int row=0;row<6;row++)for(int seg=0;seg<5;seg++)if(p.masonry[row][seg])p.masonryHp[row][seg]=100;}for(Unit v:units)if(v.team==p.team&&Math.abs(v.x-p.x())<POST_HALF-1&&Math.abs(v.y-oldRoof)<3){v.y=roofY(p);v.vy=0;}if(player.team==p.team&&Math.abs(player.x-p.x())<POST_HALF-1&&Math.abs(player.y-oldRoof)<3){player.y=roofY(p);player.vy=0;}p.gate=Math.min(p.maxGate(),p.gate+75);for(int k=0;k<p.panels.length;k++)p.panels[k]=WOOD_HP;award(u,3);emit(4);if(announce)message(p.name+": уровень "+p.level);return true;
+ String postProblem(Unit u,Post p){if(u.hp<=0)return "Боец погиб";if(p.ruins)return "Форт разрушен";if(p.team!=u.team)return "Нужен свой форт";if(p.level>=3)return "Макс. уровень";if(Math.abs(u.x-p.x())>POST_HALF+40||Math.abs(u.y-postY(p))>160)return "Подойди ближе";if(enemyNear(u,85))return "Враг рядом";if(u.coins<p.cost())return "Не хватает "+(p.cost()-u.coins)+" золота";return "";}
+ boolean improvePost(Unit u,Post p,boolean announce){String problem=postProblem(u,p);if(!problem.isEmpty()){if(announce)message(problem);return false;}
+  int cost=p.cost();float oldRoof=roofY(p);u.coins-=cost;p.level++;p.health=Math.min(p.maxHealth(),p.health+100);if(p.level==2){for(int row=3;row<6;row++){Arrays.fill(p.masonry[row],true);Arrays.fill(p.masonryHp[row],100);}Arrays.fill(p.floors[1],true);Arrays.fill(p.floorHp[1],100);}else{for(int row=0;row<6;row++)for(int seg=0;seg<5;seg++)if(p.masonry[row][seg])p.masonryHp[row][seg]=100;}for(Unit v:units)if(v.team==p.team&&Math.abs(v.x-p.x())<POST_HALF-1&&Math.abs(v.y-oldRoof)<3){v.y=roofY(p);v.vy=0;}if(player.team==p.team&&Math.abs(player.x-p.x())<POST_HALF-1&&Math.abs(player.y-oldRoof)<3){player.y=roofY(p);player.vy=0;}p.gate=Math.min(p.maxGate(),p.gate+75);for(int k=0;k<p.panels.length;k++)p.panels[k]=WOOD_HP;award(u,3);emit(4);if(announce)message(p.name+": уровень "+p.level);return true;
  }
- boolean improveBase(Unit u,boolean announce){int level=u.team==1?blueLevel:redLevel;int cost=BASE_UPGRADE+50*(level-1);if(level>=3||funds(u.team)<cost||Math.abs(u.x-coreX(u.team))>180||enemyNear(u,90))return false;
-  pay(u.team,cost);if(u.team==1){blueLevel++;blue=Math.min(maxCore(1),blue+75);}else{redLevel++;red=Math.min(maxCore(-1),red+75);}
+ int baseCost(Unit u){return BASE_UPGRADE+50*((u.team==1?blueLevel:redLevel)-1);}
+ String baseProblem(Unit u){if(u.hp<=0)return "Боец погиб";if((u.team==1?blueLevel:redLevel)>=3)return "Макс. уровень";if(!nearBase(u))return "Подойди к замку";if(enemyNear(u,90))return "Враг рядом";if(u.coins<baseCost(u))return "Не хватает "+(baseCost(u)-u.coins)+" золота";return "";}
+ boolean nearBase(Unit u){return Math.abs(u.x-coreX(u.team))<=180&&Math.abs(u.y-coreY(u.team))<160;}
+ Post nearbyOwnPost(Unit u){Post best=null;float d=POST_HALF+40;for(Post p:posts)if(!p.ruins&&p.team==u.team&&Math.abs(u.y-postY(p))<=160&&Math.abs(u.x-p.x())<=d){d=Math.abs(u.x-p.x());best=p;}return best;}
+ boolean improveBase(Unit u,boolean announce){int level=u.team==1?blueLevel:redLevel;int cost=baseCost(u);String problem=baseProblem(u);if(!problem.isEmpty()){if(announce)message(problem);return false;}
+  u.coins-=cost;if(u.team==1){blueLevel++;blue=Math.min(maxCore(1),blue+75);}else{redLevel++;red=Math.min(maxCore(-1),red+75);}
   for(int i=0;i<N;i++)for(int j=0;j<R;j++)if(owner[i][j]==u.team&&tile[i][j]==STONE)hp[i][j]+=25;
   emit(4);if(announce)message("Крепость: уровень "+(level+1));return true;
  }
- void improveNearby(){if(player.hp<=0)return;for(Post p:posts)if(Math.abs(player.x-p.x())<100){if(!improvePost(player,p,true))message("Нужен свой форт, золото и тишина");return;}if(!improveBase(player,true))message("Подойди к своему форту или крепости");}
+ void improveNearby(){if(player.hp<=0)return;Post p=nearbyOwnPost(player);if(p!=null)improvePost(player,p,true);else improveBase(player,true);}
  boolean canChangeClass(){return player.hp>0&&Math.abs(player.x-coreX(1))<=145&&Math.abs(player.y-coreY(1))<40&&!enemyNear(player,90)&&player.stun<=0&&!player.slamming&&player.dash<=0;}
  boolean changeClass(){if(!canChangeClass())return false;float ratio=player.hp/(float)player.maxHp();player.archer=!player.archer;aimLocked=false;highArc=false;player.hp=Math.max(1,Math.round(ratio*player.maxHp()));player.guard=player.windup=player.attack=player.charge=0;player.charging=player.chargedShot=false;attackHeld=attackQueued=false;player.target=null;message(player.archer?"Класс: лучник":"Класс: рыцарь");return true;}
  boolean startSlam(Unit u){if(u.archer||u.grounded||u.climbing||u.slamming||u.hp<=0||u.stun>0||u.attack>0||u.guard>0)return false;u.slamming=true;u.slamStartY=u.y;u.slamDrop=0;u.windup=0;u.charging=false;u.charge=0;u.vy=Math.max(280,u.vy);u.attack=1.15f;return true;}
@@ -265,7 +269,7 @@ final class BattleWorld {
    int side=a>0&&b==0&&flagA?1:b>0&&a==0&&flagB?-1:0;
    if(side==0||side==p.team||gateBlocks(p,side)){p.progress=Math.max(0,p.progress-dt*.3f);if(p.progress==0)p.capturing=0;continue;}
    if(p.capturing!=side){p.progress=0;p.capturing=side;}p.progress+=dt/p.captureSeconds();
-   if(p.progress>=1){p.team=side;p.progress=0;p.capturing=0;if(side==1)gold+=20;else redGold+=20;message(p.name+": захвачен");emit(4);}
+   if(p.progress>=1){p.team=side;p.progress=0;p.capturing=0;if(player.team==side&&inside(p,player))award(player,20);for(Unit u:units)if(u.team==side&&inside(p,u))award(u,20);message(p.name+": захвачен");emit(4);}
   }
  }
  Post objective(int team){Post best=null;for(Post p:posts)if(!p.ruins&&p.team!=team&&(best==null||p.x()*team<best.x()*team))best=p;return best;}
@@ -457,7 +461,7 @@ final class BattleWorld {
   float goal=p.x()+u.team*30;if(Math.abs(u.x-goal)>8)walkToward(u,goal,80,dt);else{u.vx=0;u.face=u.team;move(u,dt);}u.action="Оборона форта";return true;
  }
  boolean shopNear(Unit u){if(Math.abs(u.x-coreX(u.team))<145&&Math.abs(u.y-coreY(u.team))<65)return true;for(Post p:posts)if(!p.ruins&&p.team==u.team&&inside(p,u)&&!threatened(u.team,p.x(),65))return true;return false;}
- boolean buyBomb(Unit u){if(u.hp<=0||u.bombs>=BOMB_MAX||!shopNear(u)||funds(u.team)<BOMB_COST)return false;pay(u.team,BOMB_COST);u.bombs++;if(u==player)message("Бомба куплена: "+u.bombs);return true;}
+ boolean buyBomb(Unit u){if(u.hp<=0||u.bombs>=BOMB_MAX||!shopNear(u)||u.coins<BOMB_COST)return false;u.coins-=BOMB_COST;u.bombs++;if(u==player)message("Бомба куплена: "+u.bombs);return true;}
  boolean throwBomb(Unit u){if(u.hp<=0||u.bombs<=0||u.bombCd>0||u.stun>0||u.slamming||u.dash>0||bombs.size()>=12)return false;u.bombs--;u.bombCd=2.5f;bombs.add(new Bomb(u));if(u==player)message("Бомба!");emit(1);return true;}
  void ignite(int i,int j){if(at(i,j)!=WOOD)return;for(Fire f:fires)if(f.post==null&&f.i==i&&f.j==j)return;if(fires.size()<60)fires.add(new Fire(i,j));}
  void ignite(Post p,int panel){if(!woodenPanel(p,panel/2)||p.panels[panel]<=0)return;for(Fire f:fires)if(f.post==p&&f.panel==panel)return;if(fires.size()<60)fires.add(new Fire(p,panel));}
@@ -505,7 +509,7 @@ final class BattleWorld {
  void aiBomb(Unit u){
   if(u.archer||u.role==HOLD||u.role==DEFEND||aiLevel(u)==0)return;
   Post p=objective(u.team);
-  if(u.bombs==0&&u.bombCd<=0&&shopNear(u)&&funds(u.team)>=BOMB_COST+5)buyBomb(u);
+  if(u.bombs==0&&u.bombCd<=0&&shopNear(u)&&u.coins>=BOMB_COST+5)buyBomb(u);
   if(p==null||p.team==0||p.ruins||u.bombs<=0||u.bombCd>0||u.windup>0||u.charging||u.guard>0||!u.grounded)return;
   float gx=p.x()-u.team*POST_GATE,dist=Math.abs(gx-u.x);
   if(dist<22||dist>105||Math.abs(u.y-postY(p))>70)return;
@@ -572,7 +576,7 @@ final class BattleWorld {
   Post ladder=jumping?ladderNear(player):null;if(ladder==null||!climb(player,ladder,dt)){if(jumping&&scramble(player,direction,dt))return;if(jumping)jump(player);move(player,dt);}
  }
  void step(float dt,int direction,boolean jumping){
-  if(outcome!=0)return;time+=dt;noticeTime-=dt;shake=Math.max(0,shake-dt*18);int a=0,b=0;for(Post p:posts){if(!p.ruins&&p.team==1)a++;if(!p.ruins&&p.team==-1)b++;}gold=Math.min(999,gold+dt*(.35f+a*.55f));redGold=Math.min(999,redGold+dt*(.35f+b*.55f));
+  if(outcome!=0)return;time+=dt;noticeTime-=dt;shake=Math.max(0,shake-dt*18);int a=0,b=0;for(Post p:posts){if(!p.ruins&&p.team==1)a++;if(!p.ruins&&p.team==-1)b++;}income(player,dt,a);for(Unit u:units)income(u,dt,u.team==1?a:b);
   playerStep(dt,direction,jumping);for(int t:new int[]{1,-1})for(int side=0;side<2;side++){int idx=castleIndex(t);float gx=castleGateX(t,side);boolean near=player.hp>0&&player.team==t&&Math.abs(player.x-gx)<70;for(Unit u:units)if(u.hp>0&&u.team==t&&Math.abs(u.x-gx)<70)near=true;float target=near||castleGates[idx][side]==0?1:0;castleGateAnim[idx][side]+=(target-castleGateAnim[idx][side])*Math.min(1,dt*6);}
   allyClock-=dt;enemyClock-=dt;
   if(allyClock<=0){spawn(1);allyClock=6.5f;}
@@ -598,9 +602,9 @@ final class BattleWorld {
   w.reset();Post p=w.posts.get(0);p.team=-1;for(int side=0;side<2;side++)check(w.blocked(w.gateX(p,side),w.postY(p)-.02f,1),"hostile gate");p.team=1;for(int side=0;side<2;side++)check(!w.blocked(w.gateX(p,side),w.postY(p)-.02f,1)&&w.blocked(w.gateX(p,side),w.postY(p)-.02f,-1),"team gates");
   p.team=-1;w.hitGate(p,GATE_MAX);w.placeUnit(w.player,p.x());w.capture(12f);check(p.team==1,"breached fort can be recaptured");
   Unit u=new Unit(1,false),v=new Unit(-1,false);u.x=10;v.x=25;u.face=1;v.face=-1;v.guard=1;w.hit(u,v);check(v.hp==58&&u.stun==PARRY_STUN&&u.vx<0&&v.attack==0,"shield parries, pushes and stuns attacker");check(!w.startSword(u,v),"stunned cannot attack");v.guard=0;w.hit(v,u);check(u.hp==42&&w.counterHits==1,"counterattack deals 150 percent");u.stun=0;v.stun=0;w.hit(u,v);check(v.hp==46&&u.coins>0,"normal damage and rewards");
-  w.reset();p=w.posts.get(0);p.gate=0;p.team=1;w.placeUnit(u,p.x()-25);w.units.add(u);float cash=w.gold;p.repairClock=0;w.repairPosts(20);check(p.gate==0&&w.gold==cash,"no automatic repairs");
+  w.reset();p=w.posts.get(0);p.gate=0;p.team=1;w.placeUnit(u,p.x()-25);w.units.add(u);float cash=w.player.coins;p.repairClock=0;w.repairPosts(20);check(p.gate==0&&w.player.coins==cash,"no automatic repairs");
   w.reset();u=new Unit(1,false);v=new Unit(-1,false);p=w.posts.get(1);p.gate=0;w.placeUnit(u,p.x()-21);w.placeUnit(v,p.x()+21);w.units.add(u);w.units.add(v);w.allyClock=w.enemyClock=999;for(int n=0;n<1800;n++)w.step(1f/60,0,false);check(u.hp==0||v.hp==0,"contested outpost must resolve by combat");
-  w.reset();p=w.posts.get(0);p.team=1;w.gold=300;w.placeUnit(w.player,p.x()-25);check(w.improvePost(w.player,p,false)&&p.level==2&&p.maxGate()==225,"post upgrades");w.player.coins=50;check(w.improveUnit(w.player,false)&&w.player.level==2&&w.player.maxHp()==68,"unit upgrades");w.placeUnit(w.player,w.coreX(1));check(w.improveBase(w.player,false)&&w.maxCore(1)==375,"base upgrades");
+  w.reset();p=w.posts.get(0);p.team=1;w.player.coins=300;w.placeUnit(w.player,p.x()-25);check(w.improvePost(w.player,p,false)&&p.level==2&&p.maxGate()==225,"post upgrades");w.player.coins=50;check(w.improveUnit(w.player,false)&&w.player.level==2&&w.player.maxHp()==68,"unit upgrades");w.placeUnit(w.player,w.coreX(1));w.player.coins=150;check(w.improveBase(w.player,false)&&w.maxCore(1)==375,"base upgrades");
   w.reset();w.allyClock=w.enemyClock=999;v=new Unit(-1,false);w.placeUnit(v,w.player.x+25);w.units.add(v);w.playerAttack=true;for(int n=0;n<50;n++)w.step(1f/60,0,false);check(v.hp<60,"player attack");
   w.reset();w.allyClock=999;w.enemyClock=999;w.spawn(1);for(int n=0;n<14400;n++)w.step(1f/60,0,false);System.out.println("Solo siege: posts="+w.posts.get(0).team+","+w.posts.get(1).team+" red="+w.red+" bombs="+w.bombsUsed);for(Unit q:w.units)System.out.println("Solo soldier x="+q.x+" y="+q.y+" action="+q.action+" stuck="+q.stuck);check(w.posts.get(0).team==1&&w.posts.get(1).team==1&&w.posts.get(2).team==1&&w.red<300,"AI captures neutral forts and attacks core");
   w.reset();for(int n=0;n<10800;n++){w.step(1f/60,0,false);check(w.count(1)<=ARMY_CAP&&w.count(-1)<=ARMY_CAP,"army cap");}System.out.println("Full match: time="+w.time+" kills blue="+w.kills+" total deaths="+w.combatDeaths+" posts="+w.posts.get(0).team+","+w.posts.get(1).team);for(Unit soldier:w.units)System.out.println("unit "+soldier.team+" x="+soldier.x+" y="+soldier.y+" hp="+soldier.hp+" action="+soldier.action);check(w.combatDeaths>0,"full match has combat deaths on either team");
@@ -610,7 +614,7 @@ final class BattleWorld {
   w.reset();w.allyClock=w.enemyClock=999;check(w.spawn(1),"first sword");w.units.get(0).x+=50;check(w.spawn(1)&&w.units.get(1).archer,"mixed army");
   w.reset();w.allyClock=w.enemyClock=999;Unit test=w.player;check(w.startSword(test,null),"first swing");check(!w.startSword(test,null),"cooldown prevents spam");for(int n=0;n<36;n++)w.step(1f/60,0,false);check(!w.startSword(test,null),"cooldown persists after strike");for(int n=0;n<20;n++)w.step(1f/60,0,false);check(w.startSword(test,null),"cooldown ends");
   w.reset();test=w.player;Unit defender=new Unit(-1,false);w.placeUnit(defender,test.x+18);defender.face=-1;defender.guard=1;w.hit(test,defender);float px=test.x;w.playerAttack=w.playerGuard=true;for(int n=0;n<20;n++)w.playerStep(1f/60,1,true);check(test.x<px&&test.stun>0&&test.windup==0&&test.guard==0,"player stun overrides held input and recoils");
-  w.reset();p=w.posts.get(0);p.team=-1;check(w.blocked(w.gateX(p,0),w.roofY(p)-100,1),"cannot jump over closed hostile fort");check(!w.climb(w.player,p,.016f),"no hostile ladders");p.gate=0;check(!w.blocked(w.gateX(p,0),w.roofY(p)-100,1),"breach opens route");p.team=1;w.gold=300;w.placeUnit(w.player,p.x()-25);float roof=w.roofY(p);check(w.improvePost(w.player,p,false)&&w.roofY(p)==roof-54,"second floor");check(w.improvePost(w.player,p,false)&&w.roofY(p)==roof-54,"third tier retains two floors");check(w.platformContact(p.x(),roof-1,roof+1)==roof,"intermediate floor remains walkable");
+  w.reset();p=w.posts.get(0);p.team=-1;check(w.blocked(w.gateX(p,0),w.roofY(p)-100,1),"cannot jump over closed hostile fort");check(!w.climb(w.player,p,.016f),"no hostile ladders");p.gate=0;check(!w.blocked(w.gateX(p,0),w.roofY(p)-100,1),"breach opens route");p.team=1;w.player.coins=300;w.placeUnit(w.player,p.x()-25);float roof=w.roofY(p);check(w.improvePost(w.player,p,false)&&w.roofY(p)==roof-54,"second floor");check(w.improvePost(w.player,p,false)&&w.roofY(p)==roof-54,"third tier retains two floors");check(w.platformContact(p.x(),roof-1,roof+1)==roof,"intermediate floor remains walkable");
   w.reset();w.allyClock=w.enemyClock=999;test=w.player;w.placeUnit(test,275);test.grounded=false;test.y-=25;Unit e1=new Unit(-1,false),e2=new Unit(-1,false);w.placeUnit(e1,250);w.placeUnit(e2,300);w.units.add(e1);w.units.add(e2);check(w.airSweep(test)&&e1.hp==48&&e2.hp==48,"air sweep hits both sides");
   w.reset();test=w.player;w.placeUnit(test,250);e1=new Unit(-1,false);w.placeUnit(e1,280);w.units.add(e1);w.beginPlayerCharge();test.charge=CHARGE_TIME;w.releasePlayerCharge();check(test.dash>0&&test.skillCd>0,"hold release charge");for(int n=0;n<20;n++)w.dashStep(test,1f/60);check(e1.hp==36&&w.chargedHits==1,"dash hits once at double damage");
   w.reset();w.placeUnit(bow,240);w.placeUnit(dummy,310);dummy.hp=60;w.units.add(dummy);bow.chargedShot=true;w.shoot(bow,dummy);check(w.arrows.size()==3&&w.volleys==1&&w.arrows.get(0).vx==w.arrows.get(2).vx,"three parallel arrows");for(int n=0;n<60;n++)w.flyArrows(1f/60);check(dummy.hp<60,"volley damage");
@@ -626,7 +630,7 @@ final class BattleWorld {
   w.reset();int pit=30;for(int k=0;k<5;k++)w.damage(pit,w.ground[pit],32);Unit crawler=new Unit(1,false);w.placeUnit(crawler,pit*T+12);float target=(pit+1)*T+12;for(int n=0;n<240;n++)w.walkToward(crawler,target,84,1f/60);check(crawler.x>pit*T+T&&w.climbs>0,"AI exits deep pit using wall climb");Unit climber=new Unit(-1,false);climber.archer=true;w.placeUnit(climber,pit*T+12);for(int n=0;n<360;n++)w.walkToward(climber,(pit-1)*T+12,84,1f/60);check(climber.x<pit*T,"archer escapes deep pit in opposite direction");
   w.reset();w.changeClass();w.targetAim(w.player.x+140,w.player.y-17);float[] aim=w.manualTrajectory(w.player);float flight=(w.aimX-aim[0])/aim[2];check(Math.abs(aim[1]+aim[3]*flight+.5f*ARROW_G*flight*flight-w.aimY)<2,"target aim ballistic solution");
   w.reset();p=w.posts.get(0);p.team=1;p.gate=0;w.placeUnit(w.player,p.x());w.player.hp=20;for(int n=0;n<180;n++)w.healAtPost(w.player,1f/60);check(w.player.hp>=28&&w.player.hp<60,"friendly fort heals gradually");Unit patient=new Unit(1,false);patient.archer=true;w.placeUnit(patient,p.x()-110);patient.hp=12;check(w.retreatForHeal(patient,1f/60)&&patient.healPost==p,"wounded archer seeks healing post");p.team=-1;check(!w.retreatForHeal(patient,1f/60),"lost post no longer heals");
-  w.reset();float money=w.gold;check(w.buyBomb(w.player)&&w.gold==money-BOMB_COST&&w.player.bombs==1,"purchase deducts gold");check(w.throwBomb(w.player)&&w.player.bombs==0&&w.bombs.size()==1,"knight can throw");for(int n=0;n<100;n++)w.updateBombs(1f/60);check(w.bombsUsed==1,"bomb detonates after flight");w.reset();w.changeClass();check(w.buyBomb(w.player)&&w.throwBomb(w.player),"archer can buy and throw");
+  w.reset();float money=w.player.coins;check(w.buyBomb(w.player)&&w.player.coins==money-BOMB_COST&&w.player.bombs==1,"purchase deducts gold");check(w.throwBomb(w.player)&&w.player.bombs==0&&w.bombs.size()==1,"knight can throw");for(int n=0;n<100;n++)w.updateBombs(1f/60);check(w.bombsUsed==1,"bomb detonates after flight");w.reset();w.changeClass();check(w.buyBomb(w.player)&&w.throwBomb(w.player),"archer can buy and throw");
   w.reset();p=w.posts.get(0);p.team=-1;Bomb bmb=new Bomb(w.player);bmb.x=p.x();bmb.y=w.postY(p)-12;int before=w.brokenStone;w.explode(bmb);check(w.brokenStone-before>0&&w.brokenStone-before<=2,"bomb removes at most two stone blocks");check(p.gate<GATE_MAX,"blast damages stone fort gate");
   w.reset();int ci=30,cj=w.ground[ci]-1;w.put(ci,cj+1,STONE,1);w.put(ci,cj,WOOD,1);bmb=new Bomb(w.player);bmb.x=ci*T+12-47;bmb.y=cj*T+12;w.explode(bmb);check(w.at(ci,cj)==WOOD&&!w.fires.isEmpty(),"outer blast ignites surviving wood");for(int n=0;n<200;n++)w.updateBombs(1f/60);check(w.at(ci,cj)==0,"fire consumes damaged wood");
   w.reset();p=w.posts.get(0);p.team=1;p.gate=0;float h=w.roofY(p);check(w.platformContact(p.x(),h-1,h+1,1)==h,"stone platform supports unit");check(w.platformContact(p.x()+POST_HALF-5,h-1,h+1,1)==h,"wide platform supports unit near edge");w.breakStone(new StoneCell(p,9,2,p.x(),h,0));check(w.platformContact(p.x(),h-1,h+1,1)==Float.POSITIVE_INFINITY,"destroyed block creates actual platform hole");
@@ -634,9 +638,9 @@ final class BattleWorld {
   w.reset();Unit fall=new Unit(1,false);fall.slamDrop=12;int low=w.slamDamage(fall);fall.slamDrop=48;int mid=w.slamDamage(fall);fall.slamDrop=180;check(low<mid&&mid<w.slamDamage(fall),"fall height scales damage");fall.slamDrop=800;check(w.slamDamage(fall)==fall.power()+18,"fall damage capped");
   w.reset();w.posts.get(0).team=1;int cliff=30;for(int n=0;n<6;n++)w.damage(cliff,w.ground[cliff],32);Unit bot=new Unit(1,false);w.placeUnit(bot,cliff*T+12);w.units.add(bot);w.allyClock=w.enemyClock=999;for(int n=0;n<420;n++)w.ai(bot,1f/60);System.out.println("Climb test: x="+bot.x+" y="+bot.y+" climbs="+w.climbs+" action="+bot.action);check(bot.x>(cliff+1)*T&&w.climbs>0,"full AI escapes excavated wall toward next objective");
   w.reset();int col=30,base=w.originalGround[col];for(int k=0;k<9;k++)w.damage(col,w.ground[col],999);check(w.ground[col]==base+DIG_LIMIT,"sword depth limit");Bomb deep=new Bomb(w.player);deep.x=col*T+12;deep.y=(base+DIG_LIMIT)*T+12;w.explode(deep);check(w.at(col,base+DIG_LIMIT)==STONE&&w.ground[col]<=base+DIG_LIMIT,"bomb cannot break bedrock");p=w.posts.get(0);check(w.at(p.col,w.originalGround[p.col])==STONE,"fort has stone paving");Unit ghost=new Unit(1,false);w.placeUnit(ghost,29*T+12);ghost.wallDir=1;ghost.y-=100;check(!w.scramble(ghost,1,1f/60)&&ghost.wallDir==0,"no climbing without contact");w.reset();w.changeClass();w.firePlayerBow(false);check(w.player.attack==BOW_CD&&BOW_CD<SWORD_CD,"faster bow cooldown");
-  w.reset();for(Post fort:w.posts)for(int foundationCol=fort.col-5;foundationCol<=fort.col+5;foundationCol++)check(w.floor(foundationCol*T+12)==w.postY(fort)&&w.at(foundationCol,w.originalGround[foundationCol])==STONE,"level continuous outpost foundation");
+  w.reset();for(Post fort:w.posts)for(int foundationCol=fort.col-4;foundationCol<=fort.col+4;foundationCol++)check(w.floor(foundationCol*T+12)==w.postY(fort)&&w.at(foundationCol,w.originalGround[foundationCol])==STONE,"level continuous outpost foundation");
   w.reset();for(int xx=0;xx<N;xx++)for(int yy=0;yy<R;yy++)check(w.at(xx,yy)!=WOOD,"no wood generated in map");
-  Post ruin=w.posts.get(0);ruin.team=1;w.placeUnit(w.player,ruin.x());for(int k=0;k<3;k++)for(int z=0;z<5;z++)w.breakStone(new StoneCell(ruin,k,z,w.segmentX(ruin,z),w.masonryY(ruin,k),0));for(int z=0;z<2;z++)w.breakStone(new StoneCell(ruin,9,z,w.segmentX(ruin,z),w.roofY(ruin),0));w.updateRuins(ruin);check(ruin.ruins&&ruin.gate==0,"ruins threshold");ruin.repairClock=0;float budget=w.gold;w.repairPosts(100);check(ruin.ruins&&ruin.masonryHp[0][0]==0&&w.gold==budget&&!w.improvePost(w.player,ruin,false),"ruins are permanent and cannot be upgraded");
+  Post ruin=w.posts.get(0);ruin.team=1;w.placeUnit(w.player,ruin.x());for(int k=0;k<3;k++)for(int z=0;z<5;z++)w.breakStone(new StoneCell(ruin,k,z,w.segmentX(ruin,z),w.masonryY(ruin,k),0));for(int z=0;z<2;z++)w.breakStone(new StoneCell(ruin,9,z,w.segmentX(ruin,z),w.roofY(ruin),0));w.updateRuins(ruin);check(ruin.ruins&&ruin.gate==0,"ruins threshold");ruin.repairClock=0;float budget=w.player.coins;w.repairPosts(100);check(ruin.ruins&&ruin.masonryHp[0][0]==0&&w.player.coins==budget&&!w.improvePost(w.player,ruin,false),"ruins are permanent and cannot be upgraded");
   w.reset();w.allyClock=w.enemyClock=999;w.player.attack=.2f;w.beginPlayerCharge();w.releasePlayerCharge();check(w.attackQueued,"tap buffered during sword cooldown");for(int n=0;n<14;n++)w.playerStep(1f/60,0,false);check(!w.attackQueued&&w.player.windup>0,"buffered sword attack executes");
   w.reset();w.changeClass();w.player.attack=.2f;w.beginPlayerCharge();for(int n=0;n<14;n++)w.playerStep(1f/60,0,false);check(w.player.charging&&w.player.charge>0,"held attack starts charging after bow cooldown");w.releasePlayerCharge();check(w.arrows.size()==1,"release fires normal arrow");w.beginPlayerCharge();w.releasePlayerCharge();for(int n=0;n<40;n++)w.playerStep(1f/60,0,false);check(w.arrows.size()==2,"buffered bow tap fires once");
   w.reset();check(w.posts.size()==3&&w.posts.get(1).x()==WIDTH/2f,"three centered forts");Post cp=w.posts.get(1);w.placeUnit(w.player,cp.x());w.capture(4.1f);check(cp.team==1,"neutral capture without damage");w.hurtPost(cp,cp.maxHealth());w.capture(100);check(cp.ruins&&cp.health==0,"destroyed fort permanently unavailable");
@@ -644,11 +648,12 @@ final class BattleWorld {
   w.reset();w.configure(0,2,1,2,0,1);w.reset();check(w.player.archer&&w.cap(1)==1&&w.cap(-1)==2&&!w.spawn(1),"custom match setup and starting class");check(w.spawn(-1)&&w.units.get(0).archer,"archer-only enemy team");w.units.get(0).x-=60;check(w.spawn(-1)&&!w.spawn(-1),"custom enemy cap");check(w.aiLevel(w.units.get(0))==0&&w.aiLevel(w.player)==1,"difficulty only affects opponent");
   w.configure(2,1,1,1,2,0);w.reset();check(w.spawn(1)&&!w.units.get(0).archer&&w.aiLevel(new Unit(-1,false))==2,"sword-only allies and hard enemy AI");
   w.configure(1,1,2,2,1,0);w.reset();for(Post q:w.posts)q.team=1;Unit siegeBow=new Unit(1,false);siegeBow.archer=true;float gx=w.castleGateX(-1,0);w.placeUnit(siegeBow,gx-32);w.archerAI(siegeBow,1f/60);check(!w.arrows.isEmpty(),"archer-only army can attack castle gate");for(int n=0;n<30;n++)w.flyArrows(1f/60);check(w.castleGates[w.castleIndex(-1)][0]<200,"archer siege damages gate");w.arrows.clear();w.castleGates[w.castleIndex(-1)][0]=0;w.placeUnit(siegeBow,w.coreX(-1)-25);siegeBow.attack=0;w.archerAI(siegeBow,1f/60);for(int n=0;n<30;n++)w.flyArrows(1f/60);check(w.red<300,"archers can finish breached castle");
-  w.configure(4,5,0,0,1,0);w.reset();Post dropFort=w.posts.get(1);dropFort.team=1;w.gold=999;w.placeUnit(w.player,dropFort.x());check(w.improvePost(w.player,dropFort,false),"drop test second deck");
+  w.configure(4,5,0,0,1,0);w.reset();Post dropFort=w.posts.get(1);dropFort.team=1;w.player.coins=999;w.placeUnit(w.player,dropFort.x());check(w.improvePost(w.player,dropFort,false),"drop test second deck");
   w.player.y=w.roofY(dropFort);w.player.grounded=true;check(w.canDrop(w.player)&&w.drop(w.player),"drop from upper deck");
   for(int n=0;n<60;n++)w.move(w.player,1f/60);check(Math.abs(w.player.y-(w.postY(dropFort)-68))<.1f&&w.player.grounded,"drop stops on next deck");
   check(w.drop(w.player),"drop from lower deck");for(int n=0;n<60;n++)w.move(w.player,1f/60);check(Math.abs(w.player.y-w.postY(dropFort))<2&&w.player.grounded&&!w.canDrop(w.player),"drop stops on ground");
-  for(Post fort:w.posts)for(int side:new int[]{-1,1})for(int d=5;d<9;d++){int a=fort.col+side*d,b=a+side;check(Math.abs(w.originalGround[a]-w.originalGround[b])<=1,"stepped terrace approach");}
+  for(Post fort:w.posts)for(int side:new int[]{-1,1})for(int d=4;d<9;d++){int a=fort.col+side*d,b=a+side;check(Math.abs(w.originalGround[a]-w.originalGround[b])<=1,"stepped terrace approach");}
+  w.reset();Post own=w.posts.get(1);own.team=1;w.placeUnit(w.player,own.x());w.player.coins=own.cost()-1;check(!w.improvePost(w.player,own,false)&&w.postProblem(w.player,own).contains("Не хватает"),"personal funds shortage");Unit friend=new Unit(1,false);w.placeUnit(friend,own.x());friend.coins=200;int beforeCoins=w.player.coins;check(w.improvePost(friend,own,false)&&w.player.coins==beforeCoins&&friend.coins==138,"ally upgrades using own wallet");
   System.out.println("PASS: configurable match setup, three capture points, permanent ruins, AI siege bombs and prior regressions; one-deck drop and stepped approaches");
  }
 }
